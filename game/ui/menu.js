@@ -4,7 +4,7 @@ import { sfx } from '../audio.js';
 import { DICE } from '../features/catalog.js';
 import { tiltAsks } from '../features/tilt.js';
 import { offersUltra } from '../world/tiers.js';
-import { h, arrows, clockText, ends, trim } from './dom.js';
+import { h, arrows, clockText, ends, trim, nth } from './dom.js';
 import { I } from './icons.js';
 import { die } from './draw.js';
 import { postcards } from './lobby.js';
@@ -35,12 +35,14 @@ export function createMenu(ctx) {
     const timers = s.timers.length ? card('Timers', 'clock', h('ul', { class: 's-list' }, s.timers.map((t) => h('li', { 'data-end': t.endsAt }, h('span', {}, t.label), h('b', { class: 's-left' }, t.endsAt > now ? clockText(t.endsAt - now) : 'Done'), cross(`Clear ${t.label}`, () => { on.clearTimer(t.id); redraw('timers'); }))))) : null;
     const rules = s.rules.length ? card('House rules', 'crown', h('ul', { class: 's-list' }, s.rules.map((r) => h('li', {}, h('span', {}, r.text, h('small', {}, r.by)), cross(`Drop this rule: ${r.text}`, () => { on.dropRule(r); redraw('rules'); }))))) : null;
     const name = h('input', { id: 'sendy-join', type: 'text', maxlength: 14, placeholder: 'Add a latecomer', 'aria-label': 'New player name', autocomplete: 'off', autocapitalize: 'words', spellcheck: 'false', enterkeyhint: 'done' });
-    const players = card('Players', 'people', h('ul', { class: 's-list' }, s.players.map((p) => row(dot(p), h('span', {}, p.name, h('small', {}, `tile ${p.pos}`)), cross(`Remove ${p.name} from the game`, () => { if (s.players.length <= 2) { err.textContent = 'You need at least 2 players. End the game instead.'; foot.hidden = false; return; } on.kick(p.id); redraw('players'); })))));
+    const players = card('Players', 'people', h('ul', { class: 's-list' }, s.players.map((p) => row(dot(p), h('span', {}, p.name, h('small', {}, p.done ? `out in ${nth(s.players.filter((q) => q.done && q.done <= p.done).length)} place` : `tile ${p.pos}`)), cross(`Remove ${p.name} from the game`, () => { if (s.players.length <= 2) { err.textContent = 'You need at least 2 players. End the game instead.'; foot.hidden = false; return; } on.kick(p.id); redraw('players'); })))));
     const add = s.players.length < MAX_PLAYERS && h('form', { class: 's-add', onsubmit: (e) => { e.preventDefault(); const r = on.join(name.value); if (r) { err.textContent = r; name.focus(); } else redraw('players'); } }, name, h('button', { type: 'submit', class: 's-btn blue', 'aria-label': 'Add player', html: I.plus })), foot = h('div', { class: 's-foot' }, err, add);
-    const how = card('How it works', 'book', h('p', {}, 'Roll, move, do what the tile says. First to land exactly on Win takes it. Roll too high and you bounce back.'), h('p', {}, 'Every 4 rounds is a water round. Anyone can skip any card, no questions.'), h('p', {}, 'Tap any tile on the board to see what it does.'));
+    const how = card('How it works', 'book', h('p', {}, 'Roll, move, do what the tile says. First to land exactly on Win takes it. Roll too high and you bounce back.'), h('p', {}, 'When someone gets there, the rest can keep going for the next places or finish the game.'), h('p', {}, 'Every 4 rounds is a water round. Anyone can skip any card, no questions.'), h('p', {}, 'Tap any tile on the board to see what it does.'));
     const won = badges.filter((b) => b.got), shelf = badges.length > 0 && card('Achievements', 'pattern', h('p', { class: 's-small' }, `${won.length} of ${badges.length}, kept on this device.`), h('ul', { class: 's-list s-badges' }, [...won, ...badges.filter((b) => !b.got)].map((b) => h('li', { class: b.got ? 'got' : '' }, h('i', { html: b.got ? I.pattern : '', 'aria-hidden': 'true' }), h('span', {}, b.title, h('small', {}, b.note)), b.got ? h('em', {}, 'Done') : h('em', { class: 's-sr' }, 'Not yet')))));
     // The question is a new button, so the second half of a double tap cannot answer it (oneTap in dom.js).
     const end = btn('End this game', () => { const sure = btn('Tap again to end it for everyone', () => { close(); on.lobby(); }, 'red wide'); end.replaceWith(sure); sure.focus({ preventScroll: true }); }, 'cream wide');
+    // Once somebody has made it to Win there are results to show, so the game is finished instead of dropped.
+    const over = !lobby && ctx.root.dataset.scene === 'play' && s.players.some((p) => p.done) && btn('Finish game', () => { const sure = btn('Tap again to finish for everyone', () => { close(); on.finish(); }, 'red wide'); over.replaceWith(sure); sure.focus({ preventScroll: true }); }, 'cream wide');
     const photo = on.photo && h('button', { type: 'button', class: 's-btn cream wide', onclick: () => { sfx.tap(); close(); on.photo(); } }, h('span', { html: I.camera }), 'Photo mode');
 
     /* settings */
@@ -69,7 +71,7 @@ export function createMenu(ctx) {
     };
     const customs = [editor('dares', 'Your dares', 'flag', 'Mixed in when someone asks for an idea on a Dare card.', 'Write a dare'), editor('rules', 'Your rules', 'crown', 'Mixed in when someone asks for a suggestion on Make a rule.', 'Write a rule')];
 
-    const pages = { table: lobby ? [how, shelf] : [...(focus === 'players' ? [players, rules, timers] : focus === 'timers' ? [timers, rules, players] : [rules, timers, players]), how, photo, end, shelf], prefs: settings, customs };
+    const pages = { table: lobby ? [how, shelf] : [...(focus === 'players' ? [players, rules, timers] : focus === 'timers' ? [timers, rules, players] : [rules, timers, players]), how, photo, over || end, shelf], prefs: settings, customs };
     const names = [['table', lobby ? 'How to play' : 'Table', lobby ? 'book' : 'people'], ['prefs', 'Settings', 'gear'], ['customs', 'Your cards', 'card']];
     const body = h('div', { class: 's-body' }), tabs = h('div', { class: 's-tabs', role: 'tablist', 'aria-label': 'Menu pages' }), panes = {};
     for (const [k, n] of names) { panes[k] = h('div', { role: 'tabpanel', id: `s-pane-${k}`, 'aria-label': n }, pages[k].filter(Boolean)); body.append(panes[k]); }

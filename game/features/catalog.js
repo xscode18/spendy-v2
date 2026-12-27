@@ -30,3 +30,9 @@ export const AWARDS = [
   { id: 'sips', title: 'Bottomless', note: 'Most sips' }, { id: 'lucky', title: 'Hot hand', note: 'Luckiest roller' }, { id: 'back', title: 'Slip and slide', note: 'Most sent back' },
   { id: 'dares', title: 'No shame', note: 'Most dares done' }, { id: 'comeback', title: 'Back from the dead', note: 'Biggest comeback' },
 ];
+// Only told in the rundown, not on the shared picture.
+export const MORE = [
+  { id: 'big', title: 'Can crusher', note: 'Most shotguns' }, { id: 'chugs', title: 'Long pour', note: 'Most chugs' }, { id: 'cups', title: 'Bottoms up', note: 'Most cups finished' },
+  { id: 'sixes', title: 'Six magnet', note: 'Most sixes' }, { id: 'bounces', title: 'So close', note: 'Most bounces off Win' }, { id: 'cold', title: 'Cold hand', note: 'Unluckiest roller' },
+  { id: 'rules', title: 'Lawmaker', note: 'Most rules made' }, { id: 'skips', title: 'Knows their limit', note: 'Most cards skipped' },
+];

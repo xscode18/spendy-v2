@@ -33,7 +33,9 @@ export async function boot({ save, players } = {}) {
     async until(f, max = 400) { for (let i = 0; i < max; i++) { if (f()) return true; await d.run(1, 0.5); } throw new Error(`Stuck. Phase ${g.phase}. Dock: ${d.text('.s-dock')}`); },
     btn: (re) => d.$$('button').find((b) => re.test(b.textContent) || re.test(b.getAttribute('aria-label') || '')),
     async press(re) { const b = d.btn(re); if (!b) throw new Error(`No button ${re} in: ${d.text('.s-dock')}`); b.click(); await d.run(2, 0.1); },
-    canRoll: () => !!d.$('.s-turn'), card: () => (d.$('#sendy-go') ? d.text('.s-sr') : null), over: () => !!d.$('.s-win'),
+    // To the end of the game: when the others are asked, they finish it.
+    async end() { await d.until(() => d.asked() || d.over()); if (d.asked()) await d.press(/^Finish game$/); await d.until(d.over); },
+    asked: () => !!d.$('.s-ask'), canRoll: () => !!d.$('.s-turn'), card: () => (d.$('#sendy-go') ? d.text('.s-sr') : null), over: () => !!d.$('.s-win'),
     async resume() { await d.press(/^Continue last game/); }, saved: () => JSON.parse(w.localStorage.getItem('sendy_v3')),
     done() { if (d.gone) return; d.gone = true; g.dispose(); vi.unstubAllGlobals(); },
   };

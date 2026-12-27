@@ -39,7 +39,7 @@ describe('a double tap counts once', () => {
     await open(null, {}, { players: ['A', 'B', 'C'] }); await tap(d.btn(/^Remove B$/)); await tap(d.btn(/^Remove C$/), 120); expect(names()).toBe('AC');
   });
   it('the tap that skips a replay does not press what comes back', async () => {
-    await open(oldSave([33, 5, 9])); dice.push(1); await d.press(/^Roll$/); await d.until(d.over); await d.run(2); const end = d.g.replay(); await d.run(1, 0.1); await tap(canvas()); await end; await tap(d.btn(/^Rematch$/), 120); expect(d.g.phase).toBe('win'); await tap(d.btn(/^Rematch$/), 700); expect(d.g.phase).toBe('play');
+    await open(oldSave([33, 5, 9])); dice.push(1); await d.press(/^Roll$/); await d.end(); await d.run(2); const end = d.g.replay(); await d.run(1, 0.1); await tap(canvas()); await end; await tap(d.btn(/^Rematch$/), 120); expect(d.g.phase).toBe('win'); await tap(d.btn(/^Rematch$/), 700); expect(d.g.phase).toBe('play');
   });
   it('still lets one button be tapped fast, and another button right away', async () => {
     await open(oldSave([5, 9], { pending: true })); const b = d.btn(/^Suggest one$/), seen = new Set(); for (let i = 0; i < 4; i++) { await tap(b, 120); seen.add(d.$('#sendy-rule').value); } expect(seen.size).toBe(4); await tap(d.btn(/^Rule is set$/), 120, 200, 600); expect(d.g.S.rules).toHaveLength(1);
@@ -49,10 +49,10 @@ describe('a double tap counts once', () => {
 describe('the group is remembered', () => {
   const win = async () => { await open(oldSave([33, 5, 9], { mode: 'easy' })); dice.push(1); await d.press(/^Roll$/); }, again = async () => { const store = Object.fromEntries(Object.keys(d.w.localStorage).map((k) => [k, d.raw(k)])); d.done(); d = await launch(store); };
   it('after a refresh on the win screen', async () => {
-    await win(); await d.until(() => d.g.phase === 'win'); const was = d.g.S.players.map((p) => [p.name, p.color, p.tag]); await again(); expect(d.g.phase).toBe('lobby'); expect(d.btn(/^Continue/)).toBeUndefined(); expect(d.g.S).toMatchObject({ mode: 'easy' }); expect(d.g.S.players.map((p) => [p.name, p.color, 'P'])).toEqual(was.map(([n, c]) => [n, c, 'P'])); expect(d.g.S.players.every((p) => p.pos === 0 && p.rolls === 0)).toBe(true); expect(d.btn(/^Start with 3 players$/).disabled).toBe(false);
+    await win(); await d.end(); const was = d.g.S.players.map((p) => [p.name, p.color, p.tag]); await again(); expect(d.g.phase).toBe('lobby'); expect(d.btn(/^Continue/)).toBeUndefined(); expect(d.g.S).toMatchObject({ mode: 'easy' }); expect(d.g.S.players.map((p) => [p.name, p.color, 'P'])).toEqual(was.map(([n, c]) => [n, c, 'P'])); expect(d.g.S.players.every((p) => p.pos === 0 && p.rolls === 0)).toBe(true); expect(d.btn(/^Start with 3 players$/).disabled).toBe(false);
   });
   it('with later changes, on the win screen and in the lobby', async () => {
-    await win(); await d.until(d.over); await d.press(/^Menu$/); await d.press(/^Remove Player1 from/); await again(); expect(names()).toBe('02'); await d.press(/^Remove Player0$/); await again(); expect(names()).toBe('2'); await d.press(/^Remove Player2$/); await again(); expect(names()).toBe(''); expect(d.raw('sendy_group')).toBeNull();
+    await win(); await d.end(); await d.press(/^Menu$/); await d.press(/^Remove Player1 from/); await again(); expect(names()).toBe('02'); await d.press(/^Remove Player0$/); await again(); expect(names()).toBe('2'); await d.press(/^Remove Player2$/); await again(); expect(names()).toBe(''); expect(d.raw('sendy_group')).toBeNull();
   });
   it('but never over a game that can be continued', async () => { await open(oldSave([4, 9]), { sendy_group: { at: Date.now(), mode: 'dry', players: [{ name: 'Old' }] } }); expect(names()).toBe('01'); expect(d.g.S.mode).toBe('full'); });
   it('only for the evening, and only if it makes sense', async () => {
@@ -64,7 +64,7 @@ describe('the group is remembered', () => {
 
 describe('interruptions', () => {
   it('saves a rematch that starts during a replay', async () => {
-    await open(oldSave([33, 5, 9])); dice.push(1); await d.press(/^Roll$/); await d.until(d.over); await d.run(2); d.g.replay(); await d.run(1, 0.1); expect(d.g.phase).toBe('replay'); await d.press(/^Rematch$/); await d.until(d.canRoll); expect(d.get(G)).toMatchObject({ turn: 1, round: 1 }); expect(d.get(G).players.every((p) => p.pos === 0)).toBe(true);
+    await open(oldSave([33, 5, 9])); dice.push(1); await d.press(/^Roll$/); await d.end(); await d.run(2); d.g.replay(); await d.run(1, 0.1); expect(d.g.phase).toBe('replay'); await d.press(/^Rematch$/); await d.until(d.canRoll); expect(d.get(G)).toMatchObject({ turn: 1, round: 1 }); expect(d.get(G).players.every((p) => p.pos === 0)).toBe(true);
   });
   it('an achievement waits for the card to be read, and makes way for the next one', async () => {
     await open(oldSave([14, 9], { pending: true })); vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] }); const shown = () => d.text('.s-plaques');

@@ -11,8 +11,10 @@ export async function launch(store = {}, opts = {}) {
     async until(f, max = 400) { for (let i = 0; i < max; i++) { if (f()) return; await d.run(1); } throw new Error(`Stuck. Phase ${g.phase}. Turn ${g.S.turn}. Dock: ${d.text('.s-dock')}`); },
     btn: (re) => d.$$('button').find((b) => re.test(b.textContent) || re.test(b.getAttribute('aria-label') || '')),
     async press(re) { const b = d.btn(re); if (!b) throw new Error(`No button ${re} in: ${d.text('.s-dock')}`); b.click(); await d.run(1, 0.02); },
-    canRoll: () => !!d.$('.s-turn'), card: () => (d.$('#sendy-go') ? d.text('.s-sr') : null), over: () => !!d.$('.s-win'), ready: () => d.canRoll() || !!d.card() || d.over(),
-    act() { (d.canRoll() ? d.btn(/^Roll$/) : d.$('#sendy-go'))?.click(); },
+    // To the end of the game: when the others are asked, they finish it.
+    async end() { await d.until(() => d.asked() || d.over()); if (d.asked()) await d.press(/^Finish game$/); await d.until(d.over); },
+    asked: () => !!d.$('.s-ask'), canRoll: () => !!d.$('.s-turn'), card: () => (d.$('#sendy-go') ? d.text('.s-sr') : null), over: () => !!d.$('.s-win'), ready: () => d.canRoll() || !!d.card() || d.over() || d.asked(),
+    act() { (d.asked() ? d.btn(/^Keep going$/) : d.canRoll() ? d.btn(/^Roll$/) : d.$('#sendy-go'))?.click(); },
     get: (k) => JSON.parse(w.localStorage.getItem(k)), raw: (k) => w.localStorage.getItem(k),
     async resume() { await d.press(/^Continue last game/); },
     async finish(max = 6000) { for (let i = 0; i < max && !d.over(); i++) { await d.until(d.ready); if (!d.over()) { d.act(); await d.run(1); } } if (!d.over()) throw new Error('never ended'); },

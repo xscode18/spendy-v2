@@ -12,6 +12,7 @@ export function h(tag, props = {}, ...kids) {
   e.append(...kids.flat().filter((x) => x != null && x !== false)); return e;
 }
 export const clockText = (ms) => { const s = Math.max(0, Math.ceil(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+export const nth = (n) => `${n}${n % 100 > 10 && n % 100 < 14 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th'}`; // 1st, 2nd, 3rd
 export const calm = () => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch { return false; } };
 export const later = (ms) => new Promise((r) => setTimeout(r, ms));
 

@@ -28,7 +28,8 @@ Two tabs: every write goes through `features/tabs.js` (settings, the running gam
 `on.color(id, hex)` · `on.style(id, style)` · `on.theme(id)` returns a promise, and may turn the choice down: read `prefs.theme` afterwards · `on.dieSkin(id)` · `on.prefs(key)` · `on.customs({ dares, rules })` · `on.share()` returns a promise · `on.replay()` · `on.photo()` · `on.tier(id | undefined)`.
 
 ## UI functions main.js may call (interface implements, besides the existing ones)
-- `ui.finish(winner, order, { awards, canReplay })`: `awards` is `[{ id, title, note, player, value }]`, shown on a podium. Buttons: Rematch, Share, Replay, Change players.
+- `ui.ask(player, order, answer)`: someone is out. `answer('go')` plays on, `answer('stop')` ends the game.
+- `ui.finish(winner, order, { awards, rundown, canReplay })`: two pages, the places and then `rundown` (`rundown()` in `stats.js`: `totals`, `sips`, `facts`). `awards` are the five on the shared picture. Buttons: Rematch, Share, Replay, Change players.
 - `ui.cinema(on)`: hides every control for replay and shows a small "tap to skip" hint.
 - `ui.photo({ onShot, onClose })`: photo mode overlay. `ui.closePhoto()`.
 - `ui.unlock({ title, note })`: small achievement banner, just above the turn tape during play (`--tape`, set in `ui.js`), so it never covers the name; it makes way when the die is thrown. On the win screen it hangs as one more plate in the awards row instead.

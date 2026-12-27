@@ -88,7 +88,7 @@ describe('rounds and players', () => {
     await d.press(/^Menu$/); await d.press(/^Remove Player0 from/); expect(d.g.S.players).toHaveLength(2); expect(d.text('.s-sheet')).toContain('at least 2 players');
   });
   it('gives last place the first roll in a rematch', async () => {
-    d = await boot({ save: oldSave([33, 20, 4, 9]) }); await d.resume(); await d.until(d.canRoll); dice.push(1); await d.press(/^Roll$/); await d.until(d.over); await d.press(/^Rematch$/); await d.until(d.canRoll); expect(d.text('.s-turn')).toContain('Player2'); expect(d.g.S.players.every((p) => p.pos === 0)).toBe(true);
+    d = await boot({ save: oldSave([33, 20, 4, 9]) }); await d.resume(); await d.until(d.canRoll); dice.push(1); await d.press(/^Roll$/); await d.end(); await d.press(/^Rematch$/); await d.until(d.canRoll); expect(d.text('.s-turn')).toContain('Player2'); expect(d.g.S.players.every((p) => p.pos === 0)).toBe(true);
   });
 });
 
@@ -102,9 +102,9 @@ describe('saves', () => {
 });
 
 describe('whole games', () => {
-  for (const mode of MODES) for (const n of [2, 3, 8, 16]) it(`${n} players, ${mode}, plays to a win with no stuck turns`, async () => {
+  for (const mode of MODES) for (const n of [2, 3, 8, 16]) it(`${n} players, ${mode}, plays on until one is left, with no stuck turns`, async () => {
     d = await boot({ players: Array.from({ length: n }, (_, i) => `P${i}`) }); await d.press(new RegExp({ full: '^Full send$', easy: '^Easy night$', dry: '^No booze$' }[mode])); await d.press(/^Start with/);
-    let moves = 0; while (!d.over()) { await d.until(() => d.canRoll() || d.card() || d.over()); if (d.over()) break; if (++moves > 20000) throw new Error('never ended'); const p = d.g.S.players[d.g.S.turn]; expect(p.pos).toBeGreaterThanOrEqual(0); expect(p.pos).toBeLessThanOrEqual(34); (d.canRoll() ? d.btn(/^Roll$/) : d.$('#sendy-go')).click(); await d.run(1, 0.5); }
-    expect(d.g.S.players.filter((p) => p.pos === 34)).toHaveLength(1);
+    let moves = 0, asked = 0; while (!d.over()) { await d.until(() => d.canRoll() || d.card() || d.over() || d.asked()); if (d.over()) break; if (d.asked()) { asked++; await d.press(/^Keep going$/); continue; } if (++moves > 20000) throw new Error('never ended'); const p = d.g.S.players[d.g.S.turn]; expect(p.pos).toBeGreaterThanOrEqual(0); expect(p.pos).toBeLessThanOrEqual(34); expect(p.done).toBe(0); (d.canRoll() ? d.btn(/^Roll$/) : d.$('#sendy-go')).click(); await d.run(1, 0.5); }
+    expect(asked).toBe(n - 2); expect(d.g.S.players.map((p) => p.done).sort((a, b) => a - b)).toEqual(Array.from({ length: n }, (_, i) => i)); expect(d.g.S.players.filter((p) => p.pos === 34)).toHaveLength(n - 1);
   });
 });

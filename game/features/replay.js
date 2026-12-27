@@ -43,7 +43,7 @@ export function createReplay({ world, clock, ui, layout }) {
     world.target(-1); world.glow(steps[steps.length - 1], 1); if (me) { world.fx?.puff?.(me.root.position, 40, '#ffd36a', 5, 0.45, 2); world.fx?.party?.(2); } clock.rate = calm ? 0.8 : 0.4; await clock.wait(0.5);
   }
   return {
-    get on() { return !!stop; }, skip() { stop?.(); },
+    get on() { return !!stop; }, stage: restore, skip() { stop?.(); },
     async play(last, players, winner, calm) {
       if (stop) return; const ended = new Promise((r) => { stop = r; }); let cancelled = false; this.cancel = () => { cancelled = true; stop?.(); }; ui.cinema?.(true);
       try { await Promise.race([script(last, players, winner, calm), ended]); } finally { stop = null; if (!cancelled) restore(players, winner); else { world.cam?.setFree?.(null); ui.cinema?.(false); } }

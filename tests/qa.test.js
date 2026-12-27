@@ -91,7 +91,7 @@ describe('coming from behind', () => {
   // One list of rolls for each round. Every card on the way is skipped.
   const play = async (pos, rounds) => {
     await open(oldSave(pos)); const ready = () => d.canRoll() || d.over() || !!d.card();
-    for (const n of rounds.flat()) { while (await d.until(ready), !d.canRoll()) { (d.btn(/^Skip this one$/) || d.$('#sendy-go')).click(); await d.run(1); } dice.push(n); await d.press(/^Roll$/); } await d.until(d.over); await d.run(4);
+    for (const n of rounds.flat()) { while (await d.until(ready), !d.canRoll()) { (d.btn(/^Skip this one$/) || d.$('#sendy-go')).click(); await d.run(1); } dice.push(n); await d.press(/^Roll$/); } await d.end(); await d.run(4);
   };
   const award = () => d.g.over.awards.find((a) => a.id === 'comeback')?.player.name;
   it('does not count people who just have not rolled yet', async () => { await play([28, 28, 28], [[1, 1, 1], [1, 1, 5]]); expect(d.g.over.winner.name).toBe('Player2'); expect(award()).toBeUndefined(); expect(d.get('sendy_badges').got).not.toContain('comeback'); });

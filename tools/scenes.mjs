@@ -26,7 +26,20 @@ scene('die-tray', { save: save([11, 14, 21]) }, async (p) => { await resume(p); 
 scene('card-water', { save: save([1, 1], { turn: 1, round: 4, pending: true }) }, async (p) => { await resume(p); await p.until('#sendy-go'); await p.adv(1); await p.click$('#sendy-go'); await p.adv(2.6); await p.until('#sendy-go'); await p.adv(1.6); });
 // The save is made when the scene starts, not when the script does, so the timer is still running.
 scene('menu', { get save() { return save([6, 14, 21, 9], { rules: [{ by: 'Maya', text: 'No first names.' }], timers: [{ id: 't', label: 'Theo’s Snap', endsAt: Date.now() + 400000 }] }); } }, async (p) => { await resume(p); await p.until('.s-turn'); await p.adv(1); await p.click$('.s-round'); });
-scene('win', { save: save([33, 14, 21, 29, 8]) }, async (p) => { await resume(p); await p.until('.s-turn'); await p.evaluate(() => dice.push(1)); await p.click$('.s-turn .red'); await p.until('.s-win'); await p.waitForTimeout(1500); await p.adv(8); });
+// The end: the question after someone is out, the places, and the night in numbers.
+const night = (n) => Array.from({ length: n }, (_, i) => ({ sips: (47 + i * 29) % 71 + 6, total: 40 + ((i * 17) % 23), back: (i * 5) % 4, dares: (i * 7) % 3, worst: (i * 3) % n, climb: (i * 5) % n, chugs: (i * 3) % 4, big: i % 3 === 1 ? 2 : 0, cups: (i * 2) % 3, skips: i === 2 ? 3 : 0, sixes: (i * 3) % 5, bounces: i % 4 === 0 ? 2 : 0, rules: i === 1 ? 2 : 0 }));
+const late = (pos, done, o = {}) => { const s = save(pos, { round: 9, v: 4, ...o }), N = night(pos.length); s.players.forEach((p, i) => { p.done = done[i] || 0; p.rolls = 12 + (i % 3); p.stats = N[i]; }); return s; };
+const roll = async (p) => { await resume(p); await p.until('.s-turn'); await p.evaluate(() => dice.push(1)); await p.click$('.s-turn .red'); }, asked = async (p) => { await roll(p); await p.until('.s-ask'); await p.adv(3); }, ended = async (p) => { await p.until('.s-win'); await p.waitForTimeout(1500); await p.adv(8); await p.waitForFunction(() => !document.querySelector('.filling'), null, { timeout: 15000 }); }, told = async (p) => { await ended(p); await p.evaluate(() => [...document.querySelectorAll('.s-win .s-btn')].find((b) => /rundown/.test(b.textContent)).click()); await p.waitForTimeout(1600); await p.adv(1); };
+const P5 = [33, 14, 21, 29, 8], P16 = [33, 14, 21, 34, 27, 6, 34, 14, 30, 2, 19, 34, 25, 11, 11, 11], D16 = [0, 0, 0, 1, 0, 0, 2, 0, 0, 0, 0, 3];
+scene('ask', { save: late(P5, []) }, asked);
+scene('ask-2nd', { save: late([33, 34, 21, 29, 8], [0, 1]) }, asked);
+scene('ask-16', { save: late(P16, D16) }, asked);
+scene('play-on', { save: late(P5, []) }, async (p) => { await asked(p); await p.click$('.s-ask .red'); await p.until('.s-turn'); await p.adv(1); await p.click$('.s-btn.icon'); await p.adv(2.5); });
+scene('win', { save: late(P5, []) }, async (p) => { await asked(p); await p.click$('.s-ask .wide'); await ended(p); });
+scene('rundown', { save: late(P5, []) }, async (p) => { await asked(p); await p.click$('.s-ask .wide'); await told(p); });
+scene('win-16', { save: late(P16, D16) }, async (p) => { await asked(p); await p.click$('.s-ask .wide'); await ended(p); });
+scene('rundown-16', { save: late(P16, D16) }, async (p) => { await asked(p); await p.click$('.s-ask .wide'); await told(p); });
+scene('rundown-end', { save: late(P5, []) }, async (p) => { await asked(p); await p.click$('.s-ask .wide'); await told(p); await p.evaluate(() => { const t = document.querySelector('.s-tell'); t.scrollTop = t.scrollHeight; }); });
 scene('board-16', { save: save([6, 14, 21, 9, 27, 6, 6, 14, 30, 2, 19, 19, 25, 11, 11, 11]) }, async (p) => { await resume(p); await p.until('.s-turn'); await p.click$('.s-btn.icon'); await p.adv(2.5); });
 await pool(jobs, +process.env.SHOTS || 2);
 fs.mkdirSync(out, { recursive: true }); if (!only) fs.writeFileSync(path.join(out, `stats-${w}x${h}.json`), JSON.stringify(stats, null, 1));

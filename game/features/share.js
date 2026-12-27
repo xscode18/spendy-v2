@@ -40,7 +40,7 @@ function chip(g, p, x, y, r) { g.save(); g.shadowColor = 'rgba(10,8,20,.4)'; g.s
 // Up to six tickets: awards first, then the places behind the winner.
 export function tickets({ winner, order, awards }) {
   const out = awards.slice(0, 5).map((a) => ({ p: a.player, top: a.title, a: a.player.name, b: a.value })), word = ['', 'Second place', 'Third place', 'Fourth place', 'Fifth place', 'Sixth place'];
-  order.filter((p) => p !== winner).forEach((p, i) => { if (out.length < 6 && word[i + 1]) out.push({ p, top: word[i + 1], a: p.name, b: `${34 - p.pos} ${34 - p.pos === 1 ? 'tile' : 'tiles'} away` }); }); return out;
+  order.filter((p) => p !== winner).forEach((p, i) => { if (out.length < 6 && word[i + 1]) out.push({ p, top: word[i + 1], a: p.name, b: p.done ? `${p.rolls} ${p.rolls === 1 ? 'roll' : 'rolls'}` : `${34 - p.pos} ${34 - p.pos === 1 ? 'tile' : 'tiles'} away` }); }); return out;
 }
 // Painted in a few pieces, so the button that was pressed can move meanwhile.
 const breath = () => new Promise((r) => setTimeout(r, 0));

@@ -59,19 +59,21 @@ export function loadGroup(raw, now = Date.now()) {
 
 /* ----- the running game ----- */
 // Version 3 is what the first release wrote. Version 4 adds stats, cup styles and two flags that say how far a turn got.
+// `done` is the place of someone who reached Win and is out, `ask` that the table still has to say whether to play on, `won` the winning move.
 export function loadGame(raw, now = Date.now()) {
   if (!isObj(raw) || (raw.v !== 3 && raw.v !== 4) || !Object.hasOwn(MODES, raw.mode)) return null;
   if (!Array.isArray(raw.players) || raw.players.length < 2 || raw.players.length > MAX_PLAYERS) return null;
-  const ids = new Set(), names = new Set(), players = [];
+  const ids = new Set(), names = new Set(), players = [], move = (m) => (isObj(m) && ids.has(m.id) && int(m.n, 1, 6) && int(m.from, 0, WIN - 1) && int(m.seed, 0, 4294967295) ? { id: m.id, n: m.n, from: m.from, seed: m.seed, aim: { x: aim(m.aim?.x, -1), z: aim(m.aim?.z, 0) } } : null);
   for (const q of raw.players) {
     if (!isObj(q) || !int(q.pos, 0, WIN)) return null; const name = line(q.name, 24), id = typeof q.id === 'string' && /^[\w-]{1,40}$/.test(q.id) ? q.id : null, key = name.toLowerCase();
     if (!name || !id || ids.has(id) || names.has(key)) return null; ids.add(id); names.add(key);
-    players.push({ id, name, tag: tagOf(q.tag, name), pos: q.pos, color: isColor(q.color) ? q.color : COLORS[players.length], rolls: int(q.rolls, 0, 1e6) ? q.rolls : 0, style: cleanStyle(q.style), stats: cleanStats(q.stats) });
+    players.push({ id, name, tag: tagOf(q.tag, name), pos: q.pos, color: isColor(q.color) ? q.color : COLORS[players.length], rolls: int(q.rolls, 0, 1e6) ? q.rolls : 0, style: cleanStyle(q.style), stats: cleanStats(q.stats), done: q.pos === WIN && int(q.done, 1, 99) ? q.done : 0 });
   }
+  if (players.every((p) => p.done)) return null; const done = players.filter((p) => p.done), won = move(raw.won); if (new Set(done.map((p) => p.done)).size < done.length) return null;
   if (!int(raw.turn, 0, players.length - 1)) return null;
-  const last = isObj(raw.last) && ids.has(raw.last.id) && int(raw.last.n, 1, 6) && int(raw.last.from, 0, WIN - 1) && int(raw.last.seed, 0, 4294967295) ? { id: raw.last.id, n: raw.last.n, from: raw.last.from, seed: raw.last.seed, aim: { x: aim(raw.last.aim?.x, -1), z: aim(raw.last.aim?.z, 0) } } : null;
+  const last = move(raw.last);
   return {
-    v: 4, mode: raw.mode, players, turn: raw.turn, round: int(raw.round, 1, 1e6) ? raw.round : 1, pending: raw.pending === true, passed: raw.passed === true, water: raw.water === true, last,
+    v: 4, mode: raw.mode, players, turn: raw.turn, round: int(raw.round, 1, 1e6) ? raw.round : 1, pending: raw.pending === true, passed: raw.passed === true, water: raw.water === true, last, won: done.some((p) => p.id === won?.id) ? won : null, ask: raw.ask === true && done.length > 0,
     timers: (Array.isArray(raw.timers) ? raw.timers : []).filter((t) => isObj(t) && Number.isFinite(t.endsAt) && t.endsAt > now - 120000 && t.endsAt < now + 3660000 && line(t.label, 60)).slice(0, 60).map((t, i) => ({ id: line(t.id, 40) || `t${i}`, label: line(t.label, 60), endsAt: t.endsAt, ...(t.rang === true ? { rang: true } : {}) })),
     rules: (Array.isArray(raw.rules) ? raw.rules : []).filter((r) => isObj(r) && line(r.text, 80)).slice(0, 100).map((r) => ({ by: line(r.by, 24), text: line(r.text, 80) })),
   };

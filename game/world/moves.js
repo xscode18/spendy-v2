@@ -199,7 +199,7 @@ export function createCups(ctx) {
   // the letters to cheer. The second and the third stand a little taller than the rest. They go one after another, every other one higher, so nobody
   // passes through anybody. `now` puts them there without the jump.
   function crowd(id, now) {
-    const win = cups.get(id); if (!win?.stand) return; const list = [...cups.values()].filter((c) => c !== win).sort((a, b) => b.tile - a.tile).filter((c, i) => i < 2 || c.tile >= 25).slice(0, 6);
+    const win = cups.get(id); if (!win?.stand) return; const list = [...cups.values()].filter((c) => c !== win).sort((a, b) => b.tile - a.tile || (a.out || 99) - (b.out || 99)).filter((c, i) => i < 2 || c.tile >= 25).slice(0, 6);
     list.forEach((c, i) => { const up = () => { seats.leave(c); c.stand = ctx.perch(i); }; c.cheer = i === 0 ? 1.55 : i === 1 ? 1.35 : 1.08; if (now) { up(); home(c, c.root.position); c.lp.copy(c.root.position); c.root.scale.setScalar(c.cheer); c.mv = 1; return; } clock.wait(0.1 + i * 0.24).then(() => { if (cups.get(c.id) !== c || !c.cheer) return; up(); return travel(c, null, 0.5, i % 2 ? 1.6 : 2.6, { flip: calm ? 0 : 1, along: ease.io }).then(() => { c.sq = 0.1; c.sv = -7; fx.dustRing(c.root.position, 6, 0.9, 0.9); }); }); });
   }
   // For a picture that will be kept: everyone has both feet on the ground.
@@ -236,7 +236,7 @@ export function createCups(ctx) {
   }
   function step(dt, real, time, camera) {
     if (dt > 0) frame++; const target = ctx.watch, h = 1 / 120, n = Math.min(14, Math.ceil(dt / h - 1e-4)), hh = n ? dt / n : 0, live = calm ? 0 : 1, many = cups.size > 8 ? 0.5 : 1; stepGhosts(real); can.step(dt, time, calm);
-    let top = 0; if (!lobbyOn) for (const c of cups.values()) top = Math.max(top, c.tile); const hot = !lobbyOn && top >= 28 && top < WIN && !ctx.over ? 1 : 0; if (hot !== stretch) { stretch = hot; fx.tense(hot); cam.tense?.(hot); }
+    let top = 0; if (!lobbyOn) for (const c of cups.values()) if (!c.out) top = Math.max(top, c.tile); const hot = !lobbyOn && top >= 28 && top < WIN && !ctx.over ? 1 : 0; if (hot !== stretch) { stretch = hot; fx.tense(hot); cam.tense?.(hot); }
     tagK += ((cam.shot?.name === 'board' ? 0.53 : cam.shot?.name === 'cup' ? 0.56 : cam.shot?.name === 'win' ? 0.7 : 0.78) - tagK) * (1 - Math.exp(-real * 7));
     { const s = cam.shot?.name === 'board' ? (cups.size > 8 ? 0.79 : 0.757) : cam.shot?.name === 'cup' || cups.size > 8 ? 0.86 : 1; ctx.snug = Math.abs(s - (ctx.snug || s)) < 0.004 ? s : lerp(ctx.snug || s, s, 1 - Math.exp(-real * 6)); } // from above, shorter cups hide less of the row behind
     ctx.pour = can.on && can.phase === 'pour' ? 1 : 0; ctx.lean = can.on && (can.phase === 'in' || can.phase === 'spray') ? can.side : 0; // the camera makes room for the spray
@@ -326,7 +326,7 @@ export function createCups(ctx) {
     add, remove, goal, hop, drink, refill, lead, slideBack, launch, swap, gather, crowd, ground, waterRound, wobbleEdge, pushups, cheer, bop, shotgun, land, travel, settle, step, draw, liquid, can, hold,
     halt() { for (const c of cups.values()) { settle(c); c.stand = null; c.cheer = false; c.hops = 0; c.party = false; c.level = c.want; c.droop = c.shiver = c.rain = c.pourT = 0; } can.clear(); cam.push(0); fx.spot(null); ctx.over = false; ctx.slide = null; }, lobby(v) { lobbyOn = v; }, get inLobby() { return lobbyOn; }, calm(v) { calm = v; fx.calm?.(v); }, get isCalm() { return calm; },
     badges: seats.badges,
-    focus(id) { focus = id; const c = cups.get(id); if (!c) return; c.wait = c.shared ? 1.6 : 5; c.named = 0; for (const o of new Set([...cups.values()].map((x) => x.sat))) seats.settle(o); }, ranks(a, b) { leader = a; sad = b; },
+    focus(id) { focus = id; const c = cups.get(id); if (!c) return; c.wait = c.shared ? 1.6 : 5; c.named = 0; for (const o of new Set([...cups.values()].map((x) => x.sat))) seats.settle(o); }, ranks(a, b) { leader = a; sad = b; }, placed(list) { for (const p of list) { const c = cups.get(p.id); if (c) c.out = p.done || 0; } }, // who has made it to Win and is out
     place(id, i) { const c = cups.get(id); if (c) { c.tile = i; c.dest = null; } }, warm() { can.warm(); },
     contacts(k) { let up = 0; for (const f of ctx.feet) f.z = 0; for (const c of cups.values()) { if (c.stand && !c.busy && up < ctx.feet.length) ctx.feet[up++].set(c.root.position.x, 0.21 * c.root.scale.x, 0.85); const p = c.root.position, g = c.stand && !c.busy ? c.stand.y : groundAt(p.x, p.z) + (Math.abs(p.x) < 3.2 && p.z < 0.625 && p.z > -8.2 ? 0.15 : 0), s = c.root.scale.x; k.add(p.x, g, p.z, 0.215 * s, Math.max(0, p.y + c.g.position.y * s - g), 1, 1, 0, 0, glowC.set(c.color).multiplyScalar(0.012 * ctx.sky.sun.intensity)); } can.contacts(k); for (const q of ghosts) { const p = q.c.root.position; k.add(p.x, groundAt(p.x, p.z), p.z, 0.2 * q.s, Math.max(0, p.y - q.y), 1 - clamp(q.t / 0.3)); } },
   };

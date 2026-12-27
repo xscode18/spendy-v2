@@ -17,7 +17,7 @@ function heights(high, tall) {
 }
 const win = async (high, sizes) => {
   d = await launch({ sendy_v3: oldSave([33, 9, 4, 2, 1]) }); heights(high, (p) => sizes[p.classList.contains('s-least') ? 3 : p.classList.contains('s-tight') ? 2 : p.classList.contains('s-snug') ? 1 : 0]);
-  await d.resume(); await d.until(d.canRoll); dice.push(1); await d.press(/^Roll$/); await d.until(d.over); return ['s-snug', 's-tight', 's-least'].filter((c) => d.$('.s-win').classList.contains(c));
+  await d.resume(); await d.until(d.canRoll); dice.push(1); await d.press(/^Roll$/); await d.end(); return ['s-snug', 's-tight', 's-least'].filter((c) => d.$('.s-win').classList.contains(c));
 };
 
 describe('win panel', () => {

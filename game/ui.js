@@ -58,8 +58,8 @@ export function createUI(root, on) {
   /* ----- in game ----- */
   let pill = null;
   function bar(s) {
-    root.dataset.scene = 'play'; const cur = s.players[s.turn], chips = s.players.map((p) => h('li', { class: p === cur ? 'on' : '', 'aria-current': p === cur && 'true', 'aria-label': `${p.name}, tile ${p.pos}` }, dot(p), h('b', {}, String(p.pos)))), strip = h('ol', { class: 's-strip', 'aria-label': 'Turn order and tile' }, chips);
-    const rest = h('b', {}), all = h('li', { class: 's-rest-of', hidden: true }, h('button', { type: 'button', onclick: () => { sfx.tap(); on.menu('players'); } }, rest)); crowd = { strip, chips, all, rest, at: Math.max(0, s.turn) };
+    root.dataset.scene = 'play'; const cur = s.players[s.turn], chips = s.players.filter((p) => !p.done).map((p) => h('li', { class: p === cur ? 'on' : '', 'aria-current': p === cur && 'true', 'aria-label': `${p.name}, tile ${p.pos}` }, dot(p), h('b', {}, String(p.pos)))), strip = h('ol', { class: 's-strip', 'aria-label': 'Turn order and tile' }, chips);
+    const rest = h('b', {}), all = h('li', { class: 's-rest-of', hidden: true }, h('button', { type: 'button', onclick: () => { sfx.tap(); on.menu('players'); } }, rest)); crowd = { strip, chips, all, rest, at: Math.max(0, s.players.filter((p) => !p.done).indexOf(cur)) };
     pill = h('button', { type: 'button', class: 's-pill', onclick: () => { sfx.tap(); on.menu('timers'); }, hidden: true });
     top.replaceChildren(h('button', { type: 'button', class: 's-round', 'aria-label': 'Menu', html: I.menu, onclick: () => { sfx.tap(); on.menu(); } }), strip, pill);
     timers(s.timers);
@@ -116,6 +116,7 @@ export function createUI(root, on) {
 
   return {
     canvas, lobby, bar, timers, turn, clearDock, choose, targets, ring, ringOff, toast, say, sync, placeTop: () => ctx.lobbyTop(), btn, dot, h, menu: (s, prefs, focus, extra) => { menuUI.open(s, prefs, focus, extra); sync(); }, closeMenu: menuUI.close, tickMenu: menuUI.tick, get menuOpen() { return menuUI.isOpen; }, ...more,
-    finish: (w, order, o) => { const again = root.dataset.scene === 'win'; root.dataset.scene = 'win'; more.finish(w, order, { ...o, again }); },
+    ask: (p, order, res) => { root.dataset.scene = 'win'; more.ask(p, order, res); },
+    finish: (w, order, o) => { const again = !!root.querySelector('.s-dock:not(.s-leaving) .s-win'); root.dataset.scene = 'win'; more.finish(w, order, { ...o, again }); },
   };
 }
