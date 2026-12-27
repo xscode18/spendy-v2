@@ -84,10 +84,12 @@ export const gradeU = { uExpose: { value: 1 } };
     vec2 px = 1. / size; int taps = int(uShK.x);
     float phi = uShK.y > .5 ? ign(gl_FragCoord.xy) * 6.2831853 : .6; bool edge = false;
     if (uShK.y > .5) {
-      float bl = 0., bn = 0.; for (int i = 0; i < 8; i++) { vec2 o = spread(i, phi) * px * radius * 8. * scale; float d = dot(textureLod(uShDep, sc.xy + o, 0.).rg, vec2(.99609375, .00389099)); if (d < sc.z + dot(o, slope) - .0008) { bl += d; bn += 1.; } }
+      // Eight looks, and fourteen more on an edge. Near things count for more than far ones: where the shade of a tile met the soft shadow of a cup,
+      // some pixels only found the cup, took its wide filter and stood out as light dots in the narrow shade.
+      float bl = 0., bw = 0., bn = 0.; int looks = 8; for (int i = 0; i < 22; i++) { if (i >= looks) break; vec2 o = spread(i, phi) * px * radius * 8. * scale; float gap = sc.z + dot(o, slope) - dot(textureLod(uShDep, sc.xy + o, 0.).rg, vec2(.99609375, .00389099)); if (gap > .0008) { bl += 1. / gap; bw += 1. / (gap * gap); bn += 1.; } if (i == 7 && bn > .5 && bn < 7.5) looks = 22; }
       // The search misses what is there now and then. Those pixels get the narrow filter their neighbours have: with one hard tap they stood out as a stipple.
-      if (bn < .5) { float s = 0.; for (int i = 0; i < 3; i++) { float a = float(i) * 2.0943951 + phi; vec2 o = vec2(cos(a), sin(a)) * px * 1.5 * radius * scale * .8; s += textureLod(uShMap, vec3(sc.xy + o, sc.z + dot(o, slope)), 0.); } if (s > 2.99) return 1.; bl = sc.z; bn = 1.; }
-      w = clamp((sc.z - bl / bn) * 150., 1.5, 6.) * radius * scale; edge = bn < 7.5;
+      if (bn < .5) { float s = 0.; for (int i = 0; i < 3; i++) { float a = float(i) * 2.0943951 + phi; vec2 o = vec2(cos(a), sin(a)) * px * 1.5 * radius * scale * .8; s += textureLod(uShMap, vec3(sc.xy + o, sc.z + dot(o, slope)), 0.); } if (s > 2.99) return 1.; bl = 0.; bw = 1.; }
+      w = clamp(bl / bw * 150., 1.5, 6.) * radius * scale; edge = bn < 7.5 || looks > 8;
     }
     // A ring first: if all of it agrees, and the search saw no edge either, the pixel is fully lit or fully shaded.
     px *= w; int n = 6; for (int i = 0; i < 6; i++) { float a = float(i) * 1.0471976 + phi; vec2 o = vec2(cos(a), sin(a)) * px; sum += textureLod(uShMap, vec3(sc.xy + o, sc.z + dot(o, slope)), 0.); }
@@ -117,7 +119,7 @@ const PARS = /* glsl */ `
 #define ON_TABLE
 ${VARY}
 uniform sampler2D tA, tB; uniform vec4 uRect; uniform vec3 uBulb[3]; uniform float uAO, uBounce, uTime; uniform vec3 uHaze; uniform vec4 uHazeK; uniform vec4 uTorch; uniform vec3 uFlash; uniform vec3 uWarm, uSpL, uSpR, uCovC; uniform vec2 uCovK; uniform float uTL, uFair, uWetK, uNite, uCream, uPale;
-float gAO; ${FOLD}
+float gAO, gRise = 0.; ${FOLD}
 // A step that is never narrower than a pixel, so painted edges and paint chips do not crawl.
 float sStep(float a, float b, float x){ float w = fwidth(x) * .75; return smoothstep(a - w, b + w, x); }`;
 const LIGHT = /* glsl */ `
@@ -126,9 +128,13 @@ const LIGHT = /* glsl */ `
   vec2 buv = (vWP.xz + gn.xz * .16 - uRect.xy) * uRect.zw;
   vec2 bd = smoothstep(vec2(0.), vec2(.012), buv) * smoothstep(vec2(0.), vec2(.012), 1. - buv); float inB = bd.x * bd.y;
   vec4 A = texture2D(tA, buv), B = texture2D(tB, buv);
+  // A riser is lit from the bare strip of plank at its foot, three pixels of the bake wide. A little further out a tile and a gap take
+  // turns, and with them the height, the shade and the bulb light: a light and a dark block for each tile. The shade is evened out
+  // over one tile and its gap; the bulb light is not, so each bulb keeps its own pool.
+  if (gRise > .5 && gn.z > .3) { vec2 st = (vec2(vWP.x, vWP.z + .0675) - uRect.xy) * uRect.zw; vec4 L0 = texture2D(tA, st); float s = 0.; for (int i = 0; i < 4; i++) s += texture2D(tA, vec2((clamp(vWP.x + (float(i) - 1.5) * .3, -3.1, 3.1) - uRect.x) * uRect.z, st.y)).a; A = vec4(pow(L0.rgb / (.45 + .55 * L0.a), vec3(1.4)) * 2.5, min(1., s * .31)); B.a = texture2D(tB, st).a; }
   // A board that stands up takes the shade and bounce of the whole row in front of it, not of the one tile it is behind: that
   // printed a light and a dark block per tile onto every riser. Four samples span exactly one tile and its gap.
-  if (abs(gn.y) < .3 && inB > 0.) { float s = A.a; vec3 b3 = B.rgb; for (int i = 1; i < 4; i++) { vec2 o = buv + vec2((float(i) - 1.5) * .6, 0.) * uRect.zw; s += texture2D(tA, o).a; b3 += texture2D(tB, o).rgb; } A.a = s * .25; B.rgb = b3 * .25; }
+  else if (abs(gn.y) < .3 && inB > 0.) { float s = A.a; vec3 b3 = B.rgb; for (int i = 1; i < 4; i++) { vec2 o = buv + vec2((float(i) - 1.5) * .6, 0.) * uRect.zw; s += texture2D(tA, o).a; b3 += texture2D(tB, o).rgb; } A.a = s * .25; B.rgb = b3 * .25; }
   float dh = max(0., vWP.y - B.a), onIt = inB * step(-.6, vWP.y - B.a);
   // Low on a wall gets the shade of the floor it meets; higher up opens out to the sky.
   float up = smoothstep(0., .95, dh), ao = mix(mix(A.a, A.a * .82, clamp(1. - abs(gn.y), 0., 1.) * (1. - smoothstep(0., .3, dh))), 1., up);
@@ -153,7 +159,9 @@ const LIGHT = /* glsl */ `
   float gz = mix(1., mix(.42, .15, smoothstep(.5, .95, wn.y)), smoothstep(4.4, 3.0, abs(vWP.x)));
   reflectedLight.indirectDiffuse += alb * (uSpL * sl * pow(.5 - .5 * wn.x, 1.5) + uSpR * sr * pow(.5 + .5 * wn.x, 1.5)) * 1.15 * mix(.5, 1., ao) * gz;
   float edgeK = mix(1., .16 + .84 * smoothstep(.45, .1, abs(nv)), uFair); // there it is a narrow line along the edge, not a wash over the colour
-  reflectedLight.indirectSpecular += (uSpL * sl * smoothstep(-.05, .6, -rd.x) + uSpR * sr * smoothstep(-.05, .6, rd.x)) * gloss * .5 * edgeK;
+  // On print it comes in slowly and dark ink takes little of it: a navy letter was purple up to a line down its middle and navy beyond.
+  vec2 sq = mix(vec2(-.05, .6), vec2(-.7, .9), step(.01, uFair)); float ink = mix(1., .12 + .88 * smoothstep(.03, .3, max(alb.r, max(alb.g, alb.b))), step(.01, uFair));
+  reflectedLight.indirectSpecular += (uSpL * sl * smoothstep(sq.x, sq.y, -rd.x) + uSpR * sr * smoothstep(sq.x, sq.y, rd.x)) * gloss * .5 * edgeK * ink;
   reflectedLight.indirectSpecular += bl * .06 * (1. - material.roughness);
   reflectedLight.indirectDiffuse += B.rgb * alb * uBounce * onIt * exp(-dh * 1.4) * (.55 - .45 * wn.y);
   if (uTL > 0.) reflectedLight.indirectDiffuse += alb * uWarm * uTL * (.35 + .65 * pow(1. - abs(nv), 1.5)) * smoothstep(-.1, .8, dh + .25);

@@ -44,7 +44,7 @@ export function kit(scene, name, lamps, { reach = [16, 46], far = 0.16, shade = 
     return Promise.all([...by].map(([id, spots]) => turn(`${base()}mdl/${id}.glb`).then(() => new Promise((done) => new GLTFLoader().load(`${base()}mdl/${id}.glb`, (g) => {
       if (gone) return done(); g.scene.updateMatrixWorld(true); g.scene.traverse((o) => {
         if (!o.isMesh) return; const s = o.material, pane = /glass/i.test(s.name), x = (pane && over[id]?.glass) || over[id] || {}, cut = !(pane && over[id]?.glass) && (s.transparent || s.alphaTest > 0); for (const k of ['map', 'normalMap']) if (s[k]) { maps.add(s[k]); s[k].anisotropy = 4; }
-        const m = mat({ map: s.map, normalMap: s.normalMap, color: x.tint || s.color, roughness: x.rough ?? 0.72, metalness: x.metal || 0, side: s.side, alphaTest: cut ? 0.4 : 0 }, { key: `prop-${id}${cut ? 'a' : ''}${pane ? 'g' : ''}`, color: x.color || '', end: x.end || '' });
+        const m = mat({ map: s.map, normalMap: s.normalMap, color: x.tint || s.color, roughness: x.rough ?? 0.72, metalness: x.metal || 0, side: s.side, alphaTest: cut ? 0.4 : 0 }, { key: `prop-${id}${cut ? 'a' : ''}${pane ? 'g' : ''}`, color: x.color || '', end: x.end || '', vpars: x.vpars, vert: x.vert, more: x.more });
         const geo = o.geometry.clone(); geo.applyMatrix4(o.matrixWorld); const i = new THREE.InstancedMesh(geo, m, spots.length); spots.forEach(([, X, Y, Z, turn, k, q = {}], j) => i.setMatrixAt(j, M.compose(V(X, Y, Z), Q.setFromEuler(E.set(q.rx || 0, turn, q.rz || 0, 'YXZ')), V(k, k, k))));
         i.castShadow = x.cast !== false; i.receiveShadow = true; i.frustumCulled = false; i.name = id; group.add(i); o.geometry.dispose(); s.dispose();
       }); done();

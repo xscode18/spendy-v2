@@ -45,3 +45,8 @@
 - **Labels are always sharp.** Name plates and count tags leave no depth, so the depth of field took them for the far background. They are the only thing that clears the alpha of the picture, and the last pass reads that (`post.js`).
 - **The ground runs past the camera** in every setting (`FRONT` in `common.js`), because a tall lobby panel on a short screen pushes the camera back to z = 62. Same triangles as before.
 - **The count on a full tile** hangs over the gap beside it, on the edge of the step, so it takes no letter from either word.
+- **Risers are lit from the bare plank at their foot** (`gRise` in `shade.js`), not from a hand further out, where tiles and gaps take turns: that printed a light and a dark block per tile onto every board. Each bulb keeps its own pool.
+- **Dots in the shade between tiles** came from the search for what throws a shadow: some pixels found only the far cup, not the tile, and took its wide filter. Near things now count for more, and edges get more looks (`getShadow` in `shade.js`).
+- **Cups on the letters** have a lit and a shaded side and one tall highlight (`uFoot` in `cups.js`), and the torch counts for less on them, because a red much brighter than the brand's turns salmon in the tone curve.
+- **Dice shot.** It leans after the die by a quarter of a unit at most, so no side of the tray and no column of tiles is ever cut. At the win the camera moves up until the panel meets bare riser under the bulbs.
+- **Behind a card on Low** the table is darkened and a little navy is laid over it (`lens` in `world.js`), because there is no blur there.

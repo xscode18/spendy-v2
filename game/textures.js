@@ -174,14 +174,14 @@ function paintCan(col) {
 
 /* ---------- tags ---------- */
 export function nameTag(name, color) {
-  const [c, g] = make(512, 256); g.translate(0, 80); g.font = `52px ${SLAB}`; const w = Math.min(490, Math.max(150, g.measureText(name).width + 70)), s = fit(g, name, w - 60, 52), tail = (y, k) => { g.beginPath(); g.moveTo(240, y); g.lineTo(272, y); g.quadraticCurveTo(259, y + 16 * k, 257, y + 70 * k); g.lineTo(255, y + 70 * k); g.quadraticCurveTo(253, y + 16 * k, 240, y); g.fill(); }, shape = () => { round(g, 256 - w / 2, 10, w, 94, 47); g.fill(); tail(100, 1); tail(14, -0.32); };
+  const [c, g] = make(512, 256); g.translate(0, 80); g.font = `52px ${SLAB}`; const w = Math.min(490, Math.max(150, g.measureText(name).width + 70)), s = fit(g, name, w - 60, 52), tail = (y, k) => { g.beginPath(); g.moveTo(240, y); g.lineTo(272, y); g.quadraticCurveTo(259, y + 16 * k, 257, y + 70 * k); g.lineTo(255, y + 70 * k); g.quadraticCurveTo(253, y + 16 * k, 240, y); g.fill(); }, shape = () => { round(g, 256 - w / 2, 10, w, 94, 47); g.fill(); tail(100, 1); up(24, 24); }, up = (r, k) => { g.beginPath(); g.moveTo(256 - r, 12); g.lineTo(253, 12 - k); g.quadraticCurveTo(256, 10 - k, 259, 12 - k); g.lineTo(256 + r, 12); g.fill(); };
   g.save(); g.shadowColor = 'rgba(10,6,30,.5)'; g.shadowBlur = 8; g.shadowOffsetY = 3; g.fillStyle = '#fbf4e6'; shape(); g.restore(); g.fillStyle = '#fbf4e6'; shape();
-  g.lineWidth = 8; g.strokeStyle = color; round(g, 256 - w / 2 + 6, 16, w - 12, 82, 41); g.stroke();
+  g.lineWidth = 8; g.strokeStyle = g.fillStyle = color; round(g, 256 - w / 2 + 6, 16, w - 12, 82, 41); g.stroke(); up(19, 19); // from below it points up in the colour of the rim: cream was lost on the cream ring round the tile
   g.fillStyle = C.navy; g.textAlign = 'center'; g.textBaseline = 'alphabetic'; g.fillText(name, 256, 58 + s * 0.36);
   const t = tex(c, { aniso: 2 }); t.userData.half = (w / 2 + 4) / 512; tagSide(t, false); return t;
 }
 // The plate is painted with a tail at both ends; the sprite shows it with one of them: pointing down at a cup, or up from below.
-export function tagSide(t, up) { t.repeat.y = (up ? 126 : 168) / 256; t.offset.y = up ? 70 / 256 : 0; }
+export function tagSide(t, up) { t.repeat.y = (up ? 123 : 168) / 256; t.offset.y = up ? 73 / 256 : 0; }
 // How many cups are piled up here: a brass tag with a navy number.
 export function countTag(n) {
   const [c, g] = make(96), q = g.createLinearGradient(20, 10, 76, 90); q.addColorStop(0, '#ffe9ad'); q.addColorStop(0.5, '#e9bf66'); q.addColorStop(1, '#a8742a'); g.fillStyle = 'rgba(20,8,20,.45)'; g.beginPath(); g.arc(48, 51, 43, 0, 7); g.fill(); g.fillStyle = q; g.beginPath(); g.arc(48, 47, 42, 0, 7); g.fill(); g.lineWidth = 4; g.strokeStyle = '#6d430f'; g.beginPath(); g.arc(48, 47, 40, 0, 7); g.stroke();

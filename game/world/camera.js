@@ -1,7 +1,7 @@
 // Camera director. Every moment has a framing; the camera glides between them on critically damped
 // springs, with kicks, shake and slow pushes added on top. With reduced motion it cuts instead.
 import * as THREE from 'three';
-import { V, clamp, lerp, deg, damp, SHELF_Y, SHELF_Z, tilePos, groundAt } from './common.js';
+import { V, clamp, lerp, smooth, deg, damp, SHELF_Y, SHELF_Z, tilePos, groundAt } from './common.js';
 
 export function createCamera(ctx) {
   // The lobby is shot on a wider lens, so the whole name, the board and the sky fit in half a portrait screen.
@@ -32,8 +32,8 @@ export function createCamera(ctx) {
     // High enough to look down onto the tiles, so the first screen shows what the board is. The words on the giant cup clear the tag at the top.
     lobby() { pt(-3.7, 0, 5.7); pt(3.7, 0, 5.7); pt(0, 7.3, -10.2); pt(0, -0.3, 8.7); aim((LOBBY + cam.pitch * 8) * deg, Math.sin(time * 0.25) * 0.05 + cam.yaw, 0.97, -0.9); },
     board() { pt(-3.35, 0, 1.2); pt(3.35, 0, 1.2); pt(-3.1, SHELF_Y + 1.5, SHELF_Z); pt(3.1, SHELF_Y + 1.5, SHELF_Z); aim((49 + cam.pitch * 20) * deg, Math.sin(time * 0.21) * 0.014 + cam.yaw, 0.985, 0); },
-    // Starts on the whole tray, follows the die across it, and closes in as it settles. At rest the tray sits lower in the picture: the cup that threw clears the bar at the top and less bare table shows below.
-    dice() { const z = ctx.diePos, on = z && !calm ? 1 : 0, k = on * (ctx.dieK || 0), x = on * clamp(z?.x || 0, -2.2, 2.2), w = lerp(2.95, 2.3, k * k * on), mx = clamp(x * (0.2 + 0.55 * k), -1.1, 1.1), mz = on * clamp((z?.z ?? 3) - 3, -1.4, 1.4) * 0.26 * k; pt(-w + mx, 0, lerp(5.1, 4.5, k * on) + mz); pt(w + mx, 0, lerp(5.1, 4.5, k * on) + mz); pt(-w + mx, 0.6, lerp(0.6, 1.5, k * on) + mz); pt(w + mx, 1.2, lerp(0.6, 1.5, k * on) + mz); aim((52 + 5 * k * on) * deg, mx * 0.09 + cam.yaw, 0.97, calm ? -0.62 : lerp(-0.35, -0.64, k * k * on)); },
+    // Starts on the whole tray, leans after the die and closes in a little as it settles: never so far that a side of the tray or a column of tiles is cut. At rest the tray sits lower in the picture: the cup that threw clears the bar at the top and less bare table shows below.
+    dice() { const z = ctx.diePos, on = z && !calm ? 1 : 0, k = on * (ctx.dieK || 0), x = on * clamp(z?.x || 0, -2.2, 2.2), w = lerp(2.95, 2.7, k * k * on), mx = clamp(x * 0.16, -0.25, 0.25), mz = on * clamp((z?.z ?? 3) - 3, -1.4, 1.4) * 0.26 * k; pt(-w + mx, 0, lerp(5.1, 4.5, k * on) + mz); pt(w + mx, 0, lerp(5.1, 4.5, k * on) + mz); pt(-w + mx, 0.6, lerp(0.6, 1.5, k * on) + mz); pt(w + mx, 1.2, lerp(0.6, 1.5, k * on) + mz); aim((52 + 5 * k * on) * deg, mx * 0.12 + cam.yaw, 0.97, calm ? -0.62 : lerp(-0.35, -0.64, k * k * on)); },
     // Never half a tile beside the cup and never half a name. From the third row up that is the whole row with the whole name
     // above it. On the first two the name is right out of the picture, and four tiles of the row fit, with the way ahead on the longer side.
     cup() {
@@ -54,7 +54,9 @@ export function createCamera(ctx) {
     // Swings round and pulls back while the winner lands, then drifts. It ends on the whole name with the winner on its
     // last letter, taken from the left: the giant cup stands whole behind the name and open sky is left behind the winner.
     // It stays tight on the leap, a little ahead of the cup so it never runs out of the picture, and only opens up to the whole name once the winner is down.
-    win() { const k = calm ? 1 : 1 - Math.exp(-since * 1.15), z = calm ? 1 : 1 - Math.exp(-Math.max(0, since - 0.95) * 1.5), o = ctx.podium, yaw = lerp(-0.75, -0.24, k) + Math.sin(time * 0.3) * 0.03 * k * sway(), top = o.y + 2.13 + 2.55 * (ctx.cups.get(shot.id)?.g.userData.tall || 0) + 0.55; pt(lerp(1.6, -3.8, z), SHELF_Y - 0.16, SHELF_Z + 0.5); pt(lerp(5, 3.42, z), SHELF_Y - 0.16, SHELF_Z + 0.5); pt(o.x - 0.8, top, o.z); pt(o.x + 1.28, top, o.z); aim(lerp(20, 7, k) * deg, yaw + cam.yaw, 0.985, -0.6); },
+    win() { const k = calm ? 1 : 1 - Math.exp(-since * 1.15), z = calm ? 1 : 1 - Math.exp(-Math.max(0, since - 0.95) * 1.5), o = ctx.podium, yaw = lerp(-0.75, -0.24, k) + Math.sin(time * 0.3) * 0.03 * k * sway(), top = o.y + 2.13 + 2.55 * (ctx.cups.get(shot.id)?.g.userData.tall || 0) + 0.55; pt(lerp(1.6, -3.8, z), SHELF_Y - 0.16, SHELF_Z + 0.5); pt(lerp(5, 3.42, z), SHELF_Y - 0.16, SHELF_Z + 0.5); pt(o.x - 0.8, top, o.z); pt(o.x + 1.28, top, o.z); aim(lerp(20, 7, k) * deg, yaw + cam.yaw, 0.985, -0.6);
+      // The panel must not cut through the first row of tiles, seen from the edge there: its top meets the bare riser just under the bulbs. `e` is the height on that riser behind the panel's edge.
+      q.copy(f).addScaledVector(u, (-1 + (2 * (safe.bottom - 10)) / H) * Math.tan((lens * deg) / 2)); const e = cam.gp.y + (q.y * (SHELF_Z + 0.77 - cam.gp.z)) / q.z, up = Math.max(0, SHELF_Y - 0.3 - e) * smooth(SHELF_Y - 0.95, SHELF_Y - 0.7, e) * z; cam.gp.y += up; cam.gt.y += up; },
   };
   // For the close-up: the smallest turn that keeps other cups from standing in front of the drinker.
   function clearView(id) {

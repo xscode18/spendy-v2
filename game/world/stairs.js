@@ -21,7 +21,7 @@ function mergeEdge(list) { const g = merge(list), a = new Float32Array(g.attribu
 
 const SCREWS = [[0, -3.12, 0.3], [0, -3.1, 0.74], [0, 3.13, 0.7], [1, 3.08, 0.28], [1, -3.14, 0.66], [2, 3.12, 0.72], [3, -3.1, 0.26], [3, -3.05, 0.7], [3, 3.12, 0.34], [5, 3.1, 0.68], [5, -3.13, 0.4], [6, 3.06, 0.3], [6, 3.14, 0.74], [7, -3.1, 0.6]]; // riser, x, height
 // Every bulb on a riser sits in a dark ring of its own shade, with a short shadow below it.
-const BULBS = `{ vec2 q = vec2(mod(vWP.x + 3.315, .51) - .255, mod(vWP.y + .36, .45) - .225); float a = length(q), b = length(q - vec2(.022, -.05)); float on = step(abs(vWP.x), 3.2);
+const BULBS = `{ vec2 q = vec2(mod(vWP.x + 3.315, .51) - .255, mod(vWP.y + .36, .45) - .225); float a = length(q), b = length(q - vec2(.022, -.05)); float on = step(abs(vWP.x), 3.2); gRise = 1.;
   diffuseColor.rgb *= 1. - on * max(.72 * smoothstep(.105, .07, a), .5 * smoothstep(.13, .05, b)); }`;
 // Snow or sand that has settled on wood: deepest at the ends of a tread and in the corner under the next riser.
 export const GRAIN = 'float cHash(vec2 p){ vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); } float cGrain(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(cHash(i), cHash(i + vec2(1., 0.)), f.x), mix(cHash(i + vec2(0., 1.)), cHash(i + 1.), f.x), f.y); }';

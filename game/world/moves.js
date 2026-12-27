@@ -22,7 +22,7 @@ export function createCups(ctx) {
   // Everything a cup has except its own printed body is drawn together with the same part of the others.
   const batch = createBatch(scene), WET = batch.slot({ geometry: liquid.geo, material: liquid.mat, receiveShadow: true }, liquid.far), WALL = { s: batch.slot({ geometry: cupShade(), material: std({ side: THREE.DoubleSide }), castShadow: true }).s }; for (const m of ctx.style?.parts?.(ctx.fresh) || []) batch.adopt(new THREE.Group().add(m));
   let tagK = 0.88, lobbyOn = true, calm = false, leader = null, focus = null, sad = null, frame = 0, stretch = 0;
-  const glowC = new THREE.Color(); ctx.toast = V(); const p0 = V(), p1 = V(), p2 = V(), look = V(), goalP = V(), qa = new THREE.Quaternion(), qb = new THREE.Quaternion(), qi = new THREE.Quaternion();
+  const glowC = new THREE.Color(); ctx.toast = V(); const p0 = V(), p1 = V(), p2 = V(), p3 = V(), look = V(), goalP = V(), qa = new THREE.Quaternion(), qb = new THREE.Quaternion(), qi = new THREE.Quaternion();
 
   /* ----- where a cup belongs ----- */
   const seats = createSeats({ scene, cups, stairs, turn: () => ctx.turn, ctx });
@@ -273,10 +273,10 @@ export function createCups(ctx) {
       // Once the name on a turn has been read it steps back, so the tiles behind it can be read too. The banner, the ring and the light still say who it is.
       if (cur && c.tagOn > 0.5) c.named += real;
       const above = cam.shot?.name === 'board' || cam.shot?.name === 'cup', low = above && !c.stand && !lobbyOn && c.named >= 0; if (c.hush || c.busy || c.pass) c.tagW = c.hush ? 0.2 : 0.09; else if (c.tagW > 0) c.tagW -= real; const shown = c.tagOn > 0.5 && !(cur && !low && c.named > 2.6 && !cam.free) && !c.hush && c.tagW <= 0 && !(can.on && can.cup === c); c.tagP = calm ? +shown : clamp(c.tagP + (shown ? real / 0.24 : -real / 0.09)); c.tag.visible = c.tagP > 0;
-      if (c.tag.visible) { c.tp.lerp(pos, c.tp.distanceToSquared(pos) > 9 ? 1 : 1 - Math.exp(-real * 26)); const ts = camera.position.distanceTo(pos) * 0.047 * tagK * (low ? 1 : clamp(600 / (cam.high || 600), 1, 1.5)) * (0.6 + 0.4 * (shown ? ease.back(c.tagP) : c.tagP)); c.tag.scale.set(ts * 3.55, ts * (low ? 0.874 : 1.165), 1); c.tag.center.x = 0.5; T.tagSide(c.tag.material.map, low); c.tag.center.y = low ? 1 : 0;
+      if (c.tag.visible) { c.tp.lerp(pos, c.tp.distanceToSquared(pos) > 9 ? 1 : 1 - Math.exp(-real * 26)); const ts = camera.position.distanceTo(pos) * 0.047 * tagK * (low ? 1 : clamp(600 / (cam.high || 600), 1, 1.5)) * (0.6 + 0.4 * (shown ? ease.back(c.tagP) : c.tagP)); c.tag.scale.set(ts * 3.55, ts * (low ? 0.781 : 1.165), 1); c.tag.center.x = 0.5; T.tagSide(c.tag.material.map, low); c.tag.center.y = low ? 0.745 : 0; // up over the front edge of its own tile, short of the word on it, so the tile below keeps its top
         // On the board the plate hangs on the riser under the tile, over the bulbs: small enough to cover nothing on the step below or behind.
-        // Its tail stands under the cup it belongs to. If somebody stands on the tile below, the plate makes room for their cup.
-        c.tagD = 0; if (low) { tilePos(c.tile, p2); let room = 0.1; for (const o of cups.values()) if (o !== c && Math.abs(o.root.position.x - p2.x - 0.3) < 0.45 && o.root.position.z - p2.z > 0.5 && o.root.position.z - p2.z < 1.5) room = -0.24; const wide = ts * 3.55, at = Math.min(pos.x - p2.x, room + wide * c.tag.material.map.userData.half * 0.62); c.tag.position.set(p2.x + at, p2.y, p2.z + 0.5); c.tagD = (at - room) / wide; } else c.tag.position.set(c.tp.x, c.tp.y + hopY + (CUP_H + (c.g.userData.tall || 0)) * c.root.scale.x + 0.1 + sin(time * 3) * 0.035 * live, c.tp.z); } else c.tp.copy(pos);
+        // Its tail stands under the cup it belongs to. If somebody stands on the row below, the plate makes room for their cup.
+        c.tagD = 0; if (low) { tilePos(c.tile, p2); p2.z += 0.5; const wide = ts * 3.55, h = c.tag.material.map.userData.half, room = beside(c, p2, wide * h, camera), far = wide * Math.max(h * 0.62, h - 0.12), at = clamp(pos.x - p2.x, room - far, room + far); p2.z -= 0.5; c.tag.position.set(p2.x + at, p2.y, p2.z + 0.5); c.tagD = (at - room) / wide; } else c.tag.position.set(c.tp.x, c.tp.y + hopY + (CUP_H + (c.g.userData.tall || 0)) * c.root.scale.x + 0.1 + sin(time * 3) * 0.035 * live, c.tp.z); } else c.tp.copy(pos);
     }
     seats.step(lobbyOn || ctx.over || cam.shot?.name === 'toast', camera);
   }
@@ -290,6 +290,16 @@ export function createCups(ctx) {
     const m = tag.material, half = (m.map?.userData.half || 0) * tag.scale.x, P = camera.projectionMatrix.elements; p2.copy(tag.position).applyMatrix4(camera.matrixWorldInverse); if (p2.z > -0.5 || !half) return;
     // `full` is one piece of a larger picture: there the edge that counts is the edge of the whole
     const k = (full ? 1 / (Math.tan((camera.fov * PI) / 360) * camera.aspect) : P[0]) / -p2.z, x = (p2.x - set * tag.scale.x) * k - (full ? 0 : P[8]), far = (half / tag.scale.x) * 0.8, d = clamp(set - pull(x, half * k) / k / tag.scale.x, -far, far); tag.center.x = 0.5 + d; if (m.userData.tail) m.userData.tail.value = d;
+  }
+  // Where the middle of a low plate goes, measured from `p`, where it hangs: as near to the cup it belongs to as it can without lying over
+  // a cup on the row below. Beside that cup on the left, or on the right if the picture ends there. In a crowd it takes the spot that hides least, and it never
+  // leaves its tile: some of the plate stays under it.
+  const sides = new Float32Array(48); // the left and right edge of each cup
+  function beside(c, p, half, camera) {
+    const P = camera.projectionMatrix.elements, q = p3.copy(p).applyMatrix4(camera.matrixWorldInverse), x0 = q.x, z0 = q.z, far = half + 0.42, hi = Math.max(-far, Math.min(far, ((P[8] + 0.975) * -z0) / P[0] - x0 - half)), lo = Math.min(hi, Math.max(-far, ((P[8] - 0.975) * -z0) / P[0] - x0 + half)); let n = 0;
+    for (const o of cups.values()) { const b = o.root.position, dz = b.z - p.z, s = o.root.scale.x; if (o === c || dz < 0 || dz > 1.1 || n > 46) continue; q.copy(b).y += 0.8 * s; q.applyMatrix4(camera.matrixWorldInverse); const k = z0 / q.z, x = q.x * k - x0, r = 0.33 * s * k; sides[n++] = x - r; sides[n++] = x + r; }
+    let best = clamp(0.1, lo, hi), cost = 1e9; for (let i = -1; i < n; i++) { const x = clamp(i < 0 ? 0.1 : i % 2 ? sides[i] + 0.09 + half : sides[i] - 0.09 - half, lo, hi); let v = Math.abs(x - 0.1) + (x > 0.1 ? 0.25 : 0) - (Math.abs(x - c.tagX) < 0.05 ? 0.1 : 0); for (let j = 0; j < n; j += 2) v += 20 * Math.max(0, Math.min(x + half, sides[j + 1]) - Math.max(x - half, sides[j])); if (v < cost) { cost = v; best = x; } }
+    return (c.tagX = best);
   }
   function draw(camera, high, full) {
     camera.updateMatrixWorld(); for (const c of cups.values()) if (c.tag.visible) inside(c.tag, camera, full, c.tagD); FR.setFromProjectionMatrix(MB.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)); const k = (high * CUP_H) / (2 * Math.tan((camera.fov * PI) / 360)); near = quality.near || 150;
@@ -321,7 +331,7 @@ export function createCups(ctx) {
     contacts(k) { let up = 0; for (const f of ctx.feet) f.z = 0; for (const c of cups.values()) { if (c.stand && !c.busy && up < ctx.feet.length) ctx.feet[up++].set(c.root.position.x, 0.21 * c.root.scale.x, 0.85); const p = c.root.position, g = c.stand && !c.busy ? c.stand.y : groundAt(p.x, p.z) + (Math.abs(p.x) < 3.2 && p.z < 0.625 && p.z > -8.2 ? 0.15 : 0), s = c.root.scale.x; k.add(p.x, g, p.z, 0.215 * s, Math.max(0, p.y + c.g.position.y * s - g), 1, 1, 0, 0, glowC.set(c.color).multiplyScalar(0.012 * ctx.sky.sun.intensity)); } can.contacts(k); for (const q of ghosts) { const p = q.c.root.position; k.add(p.x, groundAt(p.x, p.z), p.z, 0.2 * q.s, Math.max(0, p.y - q.y), 1 - clamp(q.t / 0.3)); } },
   };
 }
-const RIM = new THREE.Color(1.0, 0.66, 0.36), NONE = new THREE.Color(0, 0, 0), DUSTY = new THREE.Color('#d9b48a'), FOAMY = new THREE.Color('#fff3df');
+const RIM = new THREE.Color(0.7, 0.46, 0.25), NONE = new THREE.Color(0, 0, 0), DUSTY = new THREE.Color('#d9b48a'), FOAMY = new THREE.Color('#fff3df');
 
 /* ----- set pieces: the dice roll, what a tile does, and winning ----- */
 // `die` is from die.js, `hero` from hero.js. world.js passes the functions straight on to the game.

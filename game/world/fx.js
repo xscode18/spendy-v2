@@ -8,7 +8,7 @@ import { canColor } from '../features/catalog.js';
 import { std, lit, U } from './shade.js';
 import { castBy } from './shadow.js';
 import { liqY, liqR } from './cups.js';
-import { V, rand, clamp, lerp, ease, rng, lathe, merge, at, groundAt, PX, PZ, RISE, TH, SHELF_Y, SHELF_Z, TRAY } from './common.js';
+import { V, rand, clamp, lerp, smooth, ease, rng, lathe, merge, at, groundAt, PX, PZ, RISE, TH, SHELF_Y, SHELF_Z, TRAY } from './common.js';
 import { sfx } from '../audio.js';
 
 export const PARTY = ['#ff2440', '#fff1dc', '#2f6bff'].map((c) => new THREE.Color(c)), WARM = ['#ffb25e', '#ffc277', '#ffa850'].map((c) => new THREE.Color(c));
@@ -124,7 +124,7 @@ export function createFx(scene, { quality }) {
   }
 
   /* ----- drops: beer, foam, water and bubbles ----- */
-  const beads = sprites(scene, Q.fx > 0.5 ? 220 : 110, { a0: 4, a1: 4, a2: 3 }, /* glsl */ `attribute vec4 a0, a1; attribute vec3 a2; varying vec2 q; varying vec4 c; varying vec4 ax; void main(){ vec4 p = viewMatrix * vec4(a0.xyz, 1.); vec2 v = (viewMatrix * vec4(a2, 0.)).xy; float s = length(v), l = a1.a > 1.5 ? 1. : 1. + min(s * .3, 2.2); vec2 d = s > .01 ? v / s : vec2(0., 1.), n = vec2(-d.y, d.x); p.xy += (d * position.y * l + n * position.x / sqrt(l)) * a0.w; q = position.xy; ax = vec4(d, l, s); c = a1; gl_Position = projectionMatrix * p; }`,
+  const beads = sprites(scene, Q.fx > 0.5 ? 220 : 110, { a0: 4, a1: 4, a2: 3 }, /* glsl */ `attribute vec4 a0, a1; attribute vec3 a2; varying vec2 q; varying vec4 c; varying vec4 ax; void main(){ vec4 p = viewMatrix * vec4(a0.xyz, 1.); vec2 v = (viewMatrix * vec4(a2, 0.)).xy; float s = length(v), l = a1.a > 1.5 ? 1. : 1. + clamp(s * .34 - .5, 0., 2.2) * mix(1.1, .5, smoothstep(.02, .06, a0.w)); vec2 d = s > .01 ? v / s : vec2(0., 1.), n = vec2(-d.y, d.x); p.xy += (d * position.y * l + n * position.x / sqrt(l)) * a0.w; q = position.xy; ax = vec4(d, l, s); c = a1; gl_Position = projectionMatrix * p; }`,
   // In flight a drop is round in front and drawn out behind, clear in the middle and dark only at its rim.
   `varying vec2 q; varying vec4 c, ax; ${WET} void main(){ vec2 t = vec2(q.x / mix(1., mix(.28, 1., smoothstep(-1., .35, q.y)), clamp(ax.z - 1., 0., 1.)), q.y); float r = dot(t, t); if (r > 1.) discard; vec2 w = t.x * vec2(-ax.y, ax.x) + t.y * ax.xy; vec3 n = vec3(w, sqrt(1. - r)); float e = 1. - smoothstep(.72, 1., r);
       if (c.a > 1.5) { float rim = pow(r, 2.2); vec3 s = normalize((viewMatrix * vec4(uSun, 0.)).xyz); float g = pow(max(0., dot(n, normalize(s + vec3(0., 0., 1.)))), 90.) + .5 * pow(max(0., dot(vec3(-w, n.z), normalize(s + vec3(0., 0., 1.)))), 40.); vec3 film = .6 + .4 * cos(6.283 * (r * 1.4 + w.y * .4 + vec3(0., .33, .67))); gl_FragColor = vec4((uSky * 1.6 + uSunC * .35) * mix(vec3(1.), film, .6) * c.rgb + uSunC * g * 2.5, clamp(rim * .95 + g + .08, 0., 1.) * e); }
@@ -163,13 +163,18 @@ export function createFx(scene, { quality }) {
     fragmentShader: `${PARS} varying vec2 uvr; varying vec3 nx; varying vec4 c; varying float along, thin, wide; ${WET}
       float h(vec2 p){ vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
       float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h(i), h(i + vec2(1., 0.)), f.x), mix(h(i + vec2(0., 1.)), h(i + vec2(1., 1.)), f.x), f.y); }
-      void main(){ float fo = smoothstep(.5, .9, c.a), late = clamp((.62 - uvr.y) / .36, 0., 1.) * (1. - fo), x = uvr.x / max(wide, 1e-5) * (1. + .5 * late) / max(.001, mix(1., 1.5 * sqrt(max(0., sin(along * 14.) * .72 + .28)), late)); if (abs(x) > 1.) discard;
+      // A jet: e is how deep inside the torn edge a point lies. Thin and clear in the middle, dark along every edge, white with air near the hole.
+      vec4 jet(){ float u = 1. - uvr.y, x = uvr.x / max(wide, 1e-5), n1 = vn(vec2(along * 4.5, x * 1.5 + 3.)), n2 = vn(vec2(along * 12. - uTime * 5., x * 3.5 + 9.)), n3 = vn(vec2(along * 27. - uTime * 9., x * 8.)), lump = n1 * .45 + n2 * .35 + n3 * .2;
+        float e = 1. - abs(x) * 1.25 + (lump - .5) * (.6 + 1.7 * u) - u * u * .8; if (e <= 0. || abs(x) > 1.) discard; float t = min(e * 1.7, 1.), air = clamp((c.a - 2.) * 1.1 * smoothstep(.3, .6, lump) + .75 * (1. - smoothstep(.0, .45, u)) * smoothstep(.42, .62, n2 * .6 + n3 * .4), 0., 1.);
+        vec3 s = normalize((viewMatrix * vec4(uSun, 0.)).xyz), n = normalize(nx * (x * 1.1 + (n2 - .5) * 1.5) + vec3(-nx.y, nx.x, 0.) * (n1 + n3 - 1.) * 1.1 + vec3(0., 0., .3 + t)), k = mix(c.rgb, vec3(1., .95, .86), air * .85); float g = smoothstep(.93, .985, dot(n, normalize(s + vec3(0., 0., 1.1)))) * (1. - air * .7);
+        return vec4(wet(n, k, air) * mix(.3 + .95 * t, .8 + .2 * t, air) + (uSunC * .9 + uSky + .12) * g, smoothstep(0., .14, e) * smoothstep(1., .9, abs(x)) * max(max(mix(.97, .3, smoothstep(.12, .75, t)), air * .92), g) * (1. - smoothstep(.62, 1., u)) * thin); }
+      void main(){ if (c.a > 1.5) { gl_FragColor = jet();${OUT} return; } float fo = smoothstep(.5, .9, c.a), late = clamp((.62 - uvr.y) / .36, 0., 1.) * (1. - fo), x = uvr.x / max(wide, 1e-5) * (1. + .5 * late) / max(.001, mix(1., 1.5 * sqrt(max(0., sin(along * 14.) * .72 + .28)), late)); if (abs(x) > 1.) discard;
          vec2 q = vec2(along * 11., x * 2.2); float lump = vn(q) * .6 + vn(q * 2.7 + 5.) * .4, fine = vn(q * 7.); vec2 bump = fo * vec2(vn(q + vec2(.25, 0.)) - vn(q - vec2(.25, 0.)), vn(q + vec2(0., .25)) - vn(q - vec2(0., .25)));
         float w = (1. - fo) * (sin(along * 7.) * .07 + sin(along * 19. - uTime * 6.) * .04); vec3 n = normalize(nx * clamp(x + w - bump.y * 1.6, -.98, .98) + vec3(-nx.y, nx.x, 0.) * -bump.x * 1.2 + vec3(0., 0., sqrt(max(.03, 1. - x * x))));
         float foam = clamp(c.a, 0., 1.), clear = 1. - smoothstep(.2, .7, foam); vec3 s = normalize((viewMatrix * vec4(uSun, 0.)).xyz); float sd = dot(nx.xy, s.xy), hot = smoothstep(.17, .03, abs(x + w - clamp(sd * 1.5, -.58, .58))) * smoothstep(.1, .5, vn(vec2(along * 4., 3.))) * clear; vec3 k = mix(c.rgb, vec3(1., .95, .86) * mix(1., .72 + .4 * fine, fo), foam * .75);
         float edge = 1. - smoothstep(.8, 1., abs(x)), torn = smoothstep(0., .22, (1. - abs(x)) * 1.1 + (lump - .62) * 1.5 - (1. - uvr.y) * .45); gl_FragColor = vec4(wet(n, k, foam) * mix(1., .5 + .74 * (1. - x * x), clear) + (uSunC * 1.1 + uSky + .25) * hot, mix(edge, torn, fo) * smoothstep(0., .14, uvr.y) * mix(mix(.66, .97, max(x * x, hot)), 1., 1. - clear) * thin);${OUT}}` });  const rope = new THREE.Mesh(rg, rm); rope.frustumCulled = false; rope.renderOrder = 4; rope.visible = false; scene.add(rope);
   const ropes = Array.from({ length: RN }, (_, id) => ({ id, on: false, live: false, n: 0, head: 0, c: new THREE.Color(), w: 0.1, life: 0.5, foam: 0, g: 5, phase: 0, run: 0, tail: 0, pts: Array.from({ length: RP }, () => ({ p: V(), v: V(), age: 9, d: 0, k: 1 })) })); let ri = 0;
-  function ribbon(color, { w = 0.1, life = 0.5, foam = 0, g = 5 } = {}) { const r = ropes[ri]; ri = (ri + 1) % RN; r.c.set(color); r.w = w; r.life = life; r.foam = foam; r.g = g; r.set = false; r.n = 0; r.head = 0; r.on = r.live = true; r.idle = 0; r.phase = rand(0, 9); r.run = rand(0, 6); r.tail = 0; rope.visible = true; return r; }
+  function ribbon(color, { w = 0.1, life = 0.5, foam = 0, g = 5, jet = false } = {}) { const r = ropes[ri]; ri = (ri + 1) % RN; r.c.set(color); r.w = w; r.life = life; r.foam = foam; r.g = g; r.jet = jet; r.set = false; r.n = 0; r.head = 0; r.on = r.live = true; r.idle = 0; r.phase = rand(0, 9); r.run = rand(0, 6); r.tail = 0; rope.visible = true; return r; }
   // A pour: a column of liquid that joins two points for as long as it is called every frame. It leaves `from`
   // thick, speeds up and thins, and wavers a little. `a` to `b` is the part of the fall that is wet, 0 to 1.
   function stream(r, from, to, w, a, b, time) {
@@ -186,10 +191,11 @@ export function createFx(scene, { quality }) {
       for (let i = 0; i < RP; i++) { const q = r.pts[(r.head - i + RP * 2) % RP], ok = i < r.n && q.age < r.life; if (ok && r.set) seen++; else if (ok) { q.age += dt; q.v.y -= r.g * dt; q.p.addScaledVector(q.v, dt); seen++; } else if (i < r.n) { if (dead) q.p.copy(dead); } if (ok) dead = q.p; const k = ok ? (r.set ? 0.82 : clamp(1 - q.age / r.life)) : 0, thick = r.foam > 0.6, late = clamp((0.62 - k) / 0.36);
         // Both ends run out to a point. As it ages a thin rope necks, then parts into beads, as falling liquid does: the
         // strip only leaves room for them here, their outline is drawn in the shader.
-        const neck = thick ? 1 + Math.sin(q.d * 13 + r.phase) * 0.5 * (1 - k) : 1 + late * 0.5, ends = r.set ? 1 : Math.min(1, i * 0.4 + 0.04) * Math.sqrt(clamp((q.d - r.tail) / Math.min(r.w * 7, (r.pts[r.head].d - r.tail) * 0.45 + 1e-4) + 0.001)), w = ok ? r.w * q.k * Math.min(1, k * (thick ? 1.7 : 3.4)) * neck * ends : 0;
+        const neck = thick ? 1 + Math.sin(q.d * 13 + r.phase) * 0.5 * (1 - k) : 1 + late * 0.5, ends = r.set ? 1 : Math.min(1, i * 0.4 + 0.04) * Math.sqrt(clamp((q.d - r.tail) / Math.min(r.w * 7, (r.pts[r.head].d - r.tail) * 0.45 + 1e-4) + 0.001)), w = !ok ? 0 : r.jet ? r.w * q.k * lerp(0.4, 1.45, smooth(0, 0.32, 1 - k)) * (1 - smooth(0.45, 1, 1 - k) * 0.75) * Math.sqrt(clamp((q.d - r.tail) / 0.9)) * (r.idle > dt * 1.5 ? Math.min(1, i * 0.25 + 0.04) : 1) : r.w * q.k * Math.min(1, k * (thick ? 1.7 : 3.4)) * neck * ends;
+        // A jet under pressure is narrow at the hole, widest a little way out, and frays into spray: that is torn in the shader.
         if (ok && k < 0.42 && k + dt / r.life >= 0.42 && ((q.d * 7.3 + r.phase) % 1) < 0.45 * Q.fx + 0.1) bead(q.p, dv.copy(q.v).multiplyScalar(0.5), Math.min(0.05, r.w * q.k * (r.foam > 0.6 ? rand(0.12, 0.45) : rand(0.3, 0.75))), r.foam > 0.6 ? FOAMC : r.c, r.foam, 11, 1.5);
         const s = i < r.n ? q : r.pts[(r.head - Math.max(0, r.n - 1) + RP * 2) % RP], a = r.pts[(r.head - Math.max(0, i - 1) + RP * 2) % RP], b = i + 1 < r.n ? r.pts[(r.head - i - 1 + RP * 2) % RP] : s; v1.copy(a.p).sub(b.p);
-        for (let e = 0; e < 2; e++) { const j = (base + i) * 2 + e; s.p.toArray(ra.position, j * 3); v1.toArray(ra.tan, j * 3); ra.dat[j * 4] = e * 2 - 1; ra.dat[j * 4 + 1] = w; ra.dat[j * 4 + 2] = k; ra.dat[j * 4 + 3] = s.d; ra.col[j * 4] = r.c.r; ra.col[j * 4 + 1] = r.c.g; ra.col[j * 4 + 2] = r.c.b; ra.col[j * 4 + 3] = r.foam; } }
+        for (let e = 0; e < 2; e++) { const j = (base + i) * 2 + e; s.p.toArray(ra.position, j * 3); v1.toArray(ra.tan, j * 3); ra.dat[j * 4] = e * 2 - 1; ra.dat[j * 4 + 1] = w; ra.dat[j * 4 + 2] = k; ra.dat[j * 4 + 3] = s.d; ra.col[j * 4] = r.c.r; ra.col[j * 4 + 1] = r.c.g; ra.col[j * 4 + 2] = r.c.b; ra.col[j * 4 + 3] = r.foam + (r.jet ? 2 : 0); } }
       r.live = r.on || seen > 0; live ||= r.live; }
     rope.visible = live; if (live) for (const k in rg.attributes) rg.attributes[k].needsUpdate = true;
   }
@@ -304,7 +310,7 @@ export function createCan(scene, fx) {
   // the spray crosses the dark risers behind instead of leaving over the edge of the board.
   const OUT_X = 0.84, OUT_Y = 1.3, OUT_Z = 0.12, FACE = (m) => (m > 0 ? -2.12 : -1.02), REST = -0.05, KICK = 0.27; // KICK: about 15 degrees
   // Two ribbons, one inside the other: amber drink with a core of cream. The one drawn last has to be the core.
-  const twin = () => { const a = fx.ribbon(fx.drink, { life: 0.42, g: 9 }), b = fx.ribbon(fx.drink, { life: 0.36, g: 9 }), late = b.id > a.id; [gush, core] = late ? [a, b] : [b, a]; gush.w = 0.15; gush.foam = 0.06; core.w = 0.062; core.c.set('#ffe0a0'); core.foam = 0.6; };
+  const twin = () => { const a = fx.ribbon(fx.drink, { life: 0.42, g: 9, jet: true }), b = fx.ribbon(fx.drink, { life: 0.3, g: 9, jet: true }), late = b.id > a.id; [gush, core] = late ? [a, b] : [b, a]; gush.w = 0.15; gush.foam = 0.06; core.w = 0.062; core.c.set('#ffe0a0'); core.foam = 0.6; };
   // Both colours are printed anyway, for the cans standing about on the table.
   function dress(col) { const w = T.canPrint(col), m = made.body.material; if (m.map === w.map) return; m.map = w.map; m.metalnessMap = m.roughnessMap = w.orm; m.normalMap = w.normalMap; }
   const dent = () => { made.body.morphTargetInfluences[0] = c.crush; made.tab.position.y = -c.crush * 0.5; made.gap.scale.setScalar(1 - c.crush * 0.3); made.gap.position.set(0.303 * (1 - c.crush * 0.28), HOLE * (1 - c.crush * 0.44), 0); };
@@ -313,7 +319,8 @@ export function createCan(scene, fx) {
   // For the first moment it shoots out twice as far. `n` drops at once: a handful a frame, a whole burst at the bang.
   function jet(k, time, n = Math.ceil(k * 6)) {
     mouth(); const far = 1 + 0.45 * (1 - ease.io(clamp((c.t - 0.13) / 0.3))); v.set(-c.side * 3.1, 4.5, 1.5).multiplyScalar(k * far); v.x += Math.sin(time * 40) * 0.35; v.y += Math.sin(time * 31) * 0.3; v.z += Math.sin(time * 53) * 0.3; if (k > 0.25) { if (!gush) twin(); const w = k * (far > 1.2 ? 1.25 : 0.85 + 0.25 * Math.sin(time * 71)); fx.feed(gush, hole, v, w); fx.feed(core, hole, v, w); }
-    for (let i = 0; i < n; i++) { tmp.copy(v).multiplyScalar(0.6 + Math.random() * 0.65); tmp.x += rand(-1, 1) * k; tmp.y += rand(-0.9, 1.3) * k; tmp.z += rand(-0.7, 0.7) * k; const f = i % 4 === 0; fx.bead(hole, tmp, f ? rand(0.016, 0.034) : rand(0.024, 0.062), f ? FOAMY : fx.drink, f ? 0.92 : 0.1, 11); }
+    // Some drops race ahead of the jet, some barely leave the can.
+    for (let i = 0; i < n; i++) { tmp.copy(v).multiplyScalar(0.5 + Math.random() * 0.8); tmp.x += rand(-1, 1) * k; tmp.y += rand(-0.9, 1.3) * k; tmp.z += rand(-0.7, 0.7) * k; const f = i % 4 === 0; fx.bead(hole, tmp, f ? rand(0.016, 0.034) : rand(0.024, 0.062), f ? FOAMY : fx.drink, f ? 0.92 : 0.1, 11); }
   }
   const FOAMY = new THREE.Color('#fff3df');
   return {
