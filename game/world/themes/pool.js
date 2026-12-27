@@ -4,13 +4,14 @@ import * as THREE from 'three';
 import * as T from '../../textures.js';
 import { std, lit } from '../shade.js';
 import { scan, tex } from '../assets.js';
-import { FLOOR_Y, V, softBox, at, merge, tint, rng, lathe } from '../common.js';
+import { FLOOR_Y, FRONT, V, softBox, at, merge, tint, rng, lathe } from '../common.js';
 import { POOL_LIGHT } from '../sky.js';
 import { addProps } from '../props.js';
-import { hose, skateboard, grill, poolLamp, smoke, moth, dryLeaves, shadeMap, markMap, signSheet, windowSheet } from './pool-props.js';
+import { hose, skateboard, cooler, grill, poolLamp, smoke, moth, dryLeaves, shadeMap, markMap, signSheet, windowSheet } from './pool-props.js';
 
 // The pool: half width, back and front, rim height, corner radius, and the radius of the curve at the foot of the wall.
 const X = 19, ZB = -34, ZF = 30, RIM = 4.5, RC = 3.4, COVE = 2.1, PATIO = RIM + 0.34;
+// The pool is open towards the camera: its shade is worked out for a front at ZF, but floor and walls run on to FRONT.
 const SHADE = [-19, -34, 38, 44], MARK = [-13, -33, 26, 17.5], LAMPS = [[-8.7, 0.1], [8.7, 0.1]];
 const f1 = (v) => v.toFixed(3), rect = (r) => `vec4(${r.map(f1).join(', ')})`;
 
@@ -36,12 +37,12 @@ function frondTex() { const [c, g] = T.make(128, 512), R = rng(5); g.lineCap = '
 
 // The outline of the pool seen from above, left front to right front, with the direction pointing out of the pool.
 function outline() {
-  const o = [[-X, ZF, -1, 0]], n = 8, arc = (cx, cz, a0) => { for (let i = 0; i <= n; i++) { const a = a0 + (i / n) * (Math.PI / 2); o.push([cx + Math.cos(a) * RC, cz + Math.sin(a) * RC, Math.cos(a), Math.sin(a)]); } };
-  arc(-X + RC, ZB + RC, Math.PI); arc(X - RC, ZB + RC, Math.PI * 1.5); o.push([X, ZF, 1, 0]); return o;
+  const o = [[-X, FRONT, -1, 0]], n = 8, arc = (cx, cz, a0) => { for (let i = 0; i <= n; i++) { const a = a0 + (i / n) * (Math.PI / 2); o.push([cx + Math.cos(a) * RC, cz + Math.sin(a) * RC, Math.cos(a), Math.sin(a)]); } };
+  arc(-X + RC, ZB + RC, Math.PI); arc(X - RC, ZB + RC, Math.PI * 1.5); o.push([X, FRONT, 1, 0]); return o;
 }
 // Sweep a profile along that outline. Profile rows are [distance in from the wall, height, inward, up, v].
 function sweep(rows, uv) {
-  const path = outline(), P = [], N = [], T2 = [], I = []; let s = 0;
+  const path = outline(), P = [], N = [], T2 = [], I = []; let s = ZF - FRONT; // the pattern on the wall is counted from ZF
   path.forEach(([x, z, nx, nz], i) => { if (i) s += Math.hypot(x - path[i - 1][0], z - path[i - 1][1]); for (const [d, y, a, b, v] of rows) { P.push(x - nx * d, y, z - nz * d); N.push(-nx * a, b, -nz * a); T2.push(...uv(x, z, nx, nz, s, v, y)); } });
   const m = rows.length; for (let i = 0; i < path.length - 1; i++) for (let j = 0; j < m - 1; j++) { const a = i * m + j, b = a + m; I.push(a, b, a + 1, b, b + 1, a + 1); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(T2, 2)); g.setIndex(I); return g;
@@ -59,7 +60,8 @@ export function createPool(scene, { quality }) {
   /* what lies on the floor: x, z, radius, depth, turn, height for the cast shadow */
   const crate = [6.5, -26.6], duck = [-6.3, -26], chair = [12.6, -18.4], board = [-7.05, ZB + 1.08]; // the board leans on the back wall: on the open floor it lined up behind a cup in the close shots
   const CHAIRS = [[...chair, -0.75], [-13.6, 1.6, 1.9], [12.8, -5.5, -1.15]], FEET = [[0.3, 0.27], [0.21, -0.28], [-0.3, 0.27], [-0.21, -0.28]]; // each foot gets a dark spot of its own
-  poolU.tShade.value = shadeMap(SHADE, [[...crate, 1.5, 1.15, 0.25, 4], [...duck, 0.75, 0.75, 0, 0, 0.5], [...chair, 1.7, 1.7, 0, 4.2], [-11.4, -18, 1.7, 1.7, 0, 0], [...board, 0.95, 0.5, 0, 0, 0.85], [-8.9, -17.6, 1.75, 1.75, 0, 0, 0.7], [-13.6, 1.6, 1.7, 1.7, 0, 0], [12.8, -5.5, 1.7, 1.7, 0, 4.2], [11.5, -29.6, 1.1, 1.1, 0, 2.2], [-11.2, -33.4, 1.4, 0.6], [6.2, -31.9, 0.7, 0.7, 0, 0.5], [9.6, 4.8, 0.8, 0.8],
+  poolU.tShade.value = shadeMap(SHADE, [[...crate, 1.95, 1.25, 0.25, 4], [...duck, 0.75, 0.75, 0, 0, 0.5], [...chair, 1.7, 1.7, 0, 4.2], [-11.4, -18, 1.7, 1.7, 0, 0], [...board, 0.95, 0.5, 0, 0, 0.85], [-8.9, -17.6, 1.75, 1.75, 0, 0, 0.7], [-13.6, 1.6, 1.7, 1.7, 0, 0], [12.8, -5.5, 1.7, 1.7, 0, 4.2], [11.5, -29.6, 1.1, 1.1, 0, 2.2], [-11.2, -33.4, 1.4, 0.6], [6.2, -31.9, 0.7, 0.7, 0, 0.5], [9.6, 4.8, 0.8, 0.8],
+    ...[[0.12, 0.15], [-0.12, 0.15], [0.12, -0.18], [-0.12, -0.18]].map(([fx, fz]) => [11.5 + (fx * Math.cos(-0.35) + fz * Math.sin(-0.35)) * 5.6, -29.6 + (fz * Math.cos(-0.35) - fx * Math.sin(-0.35)) * 5.6, 0.34, 0.34, 0, 0, 1]), // the wet floor sign's feet
     ...CHAIRS.flatMap(([x, z, a]) => FEET.map(([fx, fz]) => [x + (fx * Math.cos(a) + fz * Math.sin(a)) * 6.4, z + (fz * Math.cos(a) - fx * Math.sin(a)) * 6.4, 0.36, 0.36, 0, 0, 1]))]);
 
   /* floor */
@@ -76,7 +78,7 @@ export function createPool(scene, { quality }) {
       vec2 a = p - vec2(-7.1, -24.8), b = p - vec2(9.6, 4.8), c = p - vec2(12.2, -23.6); float n = (texture2D(tPl, p * .05, 3.5).g - .55) * 6.;
       pud = max(max(smoothstep(.25, -.15, length(a * vec2(.86, .62)) - 2.7 + n), smoothstep(.25, -.15, length(b * vec2(.9, .55)) - 3. + n)), smoothstep(.25, -.15, length(c * vec2(.75, .5)) - 1.5 + n)); float damp = max(pud, .55 * smoothstep(1.3, -.1, length(a * vec2(.86, .62)) - 2.7 + n)); diffuseColor.rgb *= mix(1., .46, damp); }` });
   { const o = floor.onBeforeCompile; floor.onBeforeCompile = (s) => { o(s); s.fragmentShader = s.fragmentShader.replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor * .9, .035, pud);').replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n{ float rr = length(vWP.xz - vec2(-6.3, -26.0)); vec2 rp = (vWP.xz - vec2(-6.3, -26.0)) / max(rr, .1) * sin(rr * 7. - uTime * 2.6) * exp(-rr * .7) * .03; normal = normalize(mix(normal, nonPerturbedNormal + (viewMatrix * vec4(sin(vWP.x * 3. + uTime * .6) * .006 + rp.x, 0., cos(vWP.z * 2.6 - uTime * .5) * .006 + rp.y, 0.)).xyz, pud)); }'); }; }
-  { const g = new THREE.PlaneGeometry(X * 2 - COVE * 2, ZF - ZB - COVE); g.rotateX(-Math.PI / 2); g.translate(0, FLOOR_Y, (ZF + ZB + COVE) / 2); worldUV(g, 6.4);
+  { const g = new THREE.PlaneGeometry(X * 2 - COVE * 2, FRONT - ZB - COVE); g.rotateX(-Math.PI / 2); g.translate(0, FLOOR_Y, (FRONT + ZB + COVE) / 2); worldUV(g, 6.4);
     const rows = Array.from({ length: 9 }, (_, i) => { const a = (i / 8) * (Math.PI / 2); return [COVE - Math.sin(a) * COVE, FLOOR_Y + (1 - Math.cos(a)) * COVE, Math.sin(a), Math.cos(a), a * COVE]; });
     add(merge([g, sweep(rows, (x, z, nx, nz, s, v) => [(x + nx * (v - COVE)) / 6.4, (z + nz * (v - COVE)) / 6.4])]), floor); }
 
@@ -112,7 +114,7 @@ export function createPool(scene, { quality }) {
     extraLight: `{ vec2 o = ql - vec2(-.14, .18); float core = exp(-dot(o, o) * 9.), body = smoothstep(1.05, .1, rl); reflectedLight.indirectDiffuse += uLens * (mix(vec3(.004, .045, .06), vec3(.05, .42, .47), body * body) * mix(1., .72 + .4 * flute + .16 * rib, near) + vec3(1.25, 1.5, 1.35) * core * mix(1., .8 + .4 * flute, near)); }` }), glass = []; for (const [x, y] of LAMPS) glass.push(take(poolLamp(x, y, ZB + 0.02)).glass); add(merge(glass), lampM, false, false);
 
   /* things on the floor */
-  { const h = hose(-8.9, FLOOR_Y, -17.6, [[-10.4, -20.2], [-11, -22.3], [-10.1, -24], [-8.7, -23.6], [-8, -23.9]]); painted.push(h.rubber); metal.push(h.brass); take(skateboard(board[0], FLOOR_Y + 0.22, board[1]));
+  { const h = hose(-8.9, FLOOR_Y, -17.6, [[-10.4, -20.2], [-11, -22.3], [-10.1, -24], [-8.7, -23.6], [-8, -23.9]]); painted.push(h.rubber); metal.push(h.brass); take(skateboard(board[0], FLOOR_Y + 0.22, board[1])); take(cooler(crate[0], FLOOR_Y, crate[1], 0.25));
     metal.push(tint(at(lathe([[0, 0.05], [0.5, 0.05], [0.56, 0.09], [0.86, 0.09], [0.94, 0.02]], 26), -2.6, FLOOR_Y, -27.6), '#9aa3a6')); }
   const bbq = take(grill(6.9, PATIO, ZB - 13.4, 0.92));
   add(merge(painted), std({ vertexColors: true, roughness: 0.42 }, { key: 'ppaint' }));
@@ -128,7 +130,7 @@ export function createPool(scene, { quality }) {
   /* palms: two tall ones near the pool, the rest far off as silhouettes against the glow, and one fallen frond */
   { const fm = lit(new THREE.MeshStandardMaterial({ map: frondTex(), alphaTest: 0.4, alphaToCoverage: true, side: THREE.DoubleSide, roughness: 0.7, color: '#7c9a62' }), { key: 'frond', translucent: 0.3, vertPars: vp, // seen too small or too flat to tell the leaflets apart, a frond is one soft shape
       extraColor: 'diffuseColor.a = mix(diffuseColor.a, texture2D(map, vMapUv, 2.6).a, smoothstep(.07, .2, fwidth(vMapUv.y) * 74.));', extraVert: 'transformed.y += sin(uTime * 1.3 + instanceMatrix[3].x + position.z) * .12 * uv.y * uv.y; transformed.x += sin(uTime * .8 + instanceMatrix[3].z) * .16 * uv.y;' }), g = new THREE.PlaneGeometry(2.7, 9, 2, 9); g.translate(0, 4.5, 0); g.rotateX(Math.PI / 2); { const p = g.attributes.position; for (let j = 0; j < p.count; j++) { const z = p.getZ(j) / 9; p.setY(j, 1.9 * Math.sin(z * 2.1) - 4.6 * z * z - Math.abs(p.getX(j)) * 0.35); } g.computeVertexNormals(); }
-    const spots = [[-15.5, ZB - 9, 15, 1.1, RIM], [14.6, ZB - 12, 17, 1.15, RIM], [25, ZB - 7, 14, 1, RIM], [-24, ZB - 14, 18, 1.2, RIM], [-31, -14, 16, 1.2, RIM], [31, -20, 18, 1.2, RIM], [-7.4, -68, 8.9, 0.42, 0, 1], [-11.6, -74, 10.2, 0.5, 0, 1], [13.2, -74, 10, 0.46, 0, 1], [19, -70, 10.6, 0.5, 0, 1], [-21, -80, 10.4, 0.55, 0, 1]], n = 15, b = new THREE.InstancedMesh(g, fm, spots.length * n + 1), O = new THREE.Object3D(), tr = []; O.rotation.order = 'YXZ'; let k = 0;
+    const spots = [[-15.5, ZB - 9, 15, 1.1, RIM], [18.8, ZB - 12, 17, 1.15, RIM], [25, ZB - 7, 14, 1, RIM], [-24, ZB - 14, 18, 1.2, RIM], [-31, -14, 16, 1.2, RIM], [31, -20, 18, 1.2, RIM], [-7.4, -68, 8.9, 0.42, 0, 1], [-11.6, -74, 10.2, 0.5, 0, 1], [13.2, -74, 10, 0.46, 0, 1], [19, -70, 10.6, 0.5, 0, 1], [-21, -80, 10.4, 0.55, 0, 1]], n = 15, b = new THREE.InstancedMesh(g, fm, spots.length * n + 1), O = new THREE.Object3D(), tr = []; O.rotation.order = 'YXZ'; let k = 0;
     for (const [x, z, h, s, y0, far] of spots) { const lean = (R() - 0.5) * 3 * s, a = V(x, y0, z), m = V(x + lean * 0.3, y0 + h * 0.5, z), e = V(x + lean, y0 + h, z), tg = new THREE.TubeGeometry(new THREE.CatmullRomCurve3([a, m, e]), 14, 0.4 * s, 7); tr.push(tint(tg, far ? '#3c2f38' : '#7a6250')); for (let q = 0; q < n; q++) { O.position.copy(e); O.rotation.set((q % 3 - 0.7) * -0.42, (q / n) * 6.283 + R() * 0.4, 0); O.scale.setScalar(s * (0.85 + R() * 0.3)); O.updateMatrix(); b.setMatrixAt(k, O.matrix); b.setColorAt(k++, new THREE.Color(far ? '#4d4a55' : '#fff')); } }
     O.position.set(10.2, FLOOR_Y + 0.26, -31.6); O.rotation.set(0, 1.1, 0); O.scale.set(0.62, 0.07, 0.62); /* flat on the floor, its tip not sunk into it */ O.updateMatrix(); b.setMatrixAt(k, O.matrix); b.setColorAt(k, new THREE.Color('#e0a060')); b.frustumCulled = false; group.add(b, new THREE.Mesh(merge(tr), std({ ...scan('table'), vertexColors: true, roughness: 1 }))); }
 
@@ -146,14 +148,14 @@ export function createPool(scene, { quality }) {
   // Everything here stands outside the sun's shadow map; its shadow is painted on the floor instead.
   const props = addProps(group, 'pool', [
     ...CHAIRS.map(([x, z, a]) => ['plastic_monobloc_chair_01', x, FLOOR_Y, z, a, 6.4]), 
-    ['plastic_crate_02', crate[0], FLOOR_Y, crate[1], 0.25, 6.6], ['boombox', crate[0], FLOOR_Y + 2.1, crate[1], -0.32, 6.4], ['rubber_duck_toy', duck[0], FLOOR_Y - 0.16, duck[1], 0.6, 7.4], ['rubber_duck_toy', 9.6, FLOOR_Y - 0.12, 4.8, -0.6, 7],
+    ['boombox', crate[0], FLOOR_Y + 2.1, crate[1], -0.32, 6.4], ['rubber_duck_toy', duck[0], FLOOR_Y - 0.16, duck[1], 0.6, 7.4], ['rubber_duck_toy', 9.6, FLOOR_Y - 0.12, 4.8, -0.6, 7],
     ['lifebuoy', X - 0.5, FLOOR_Y + 5.6, -22, 0, 6, { ry: -Math.PI / 2 }], ['WetFloorSign_01', 11.5, FLOOR_Y, -29.6, -0.35, 5.6], ['potted_plant_04', -13.4, PATIO, ZB - 4.4, 0, 6.4], ['football', 6.2, FLOOR_Y, -31.9, 0.4, 6.6],
   ].map((p) => { p[6] = { ...p[6], cast: false }; return p; }));
   // The boombox thumps with the music and the duck turns on its puddle.
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), P = V(), S = V(), warm = new THREE.Color('#ff9d4d'), aqua = new THREE.Color('#5fe3ee'), pane = new THREE.Color('#ffd0a0'); let kick = 0, posed = -1, show = 0;
   const pose = (name, i, x, y, z, rx, ry, rz, sx, sy) => { const list = props.nodes[name]; if (!list) return; M.compose(P.set(x, y, z), Q.setFromEuler(E.set(rx, ry, rz, 'YXZ')), S.set(sx, sy, sx)); for (const m of list) { m.setMatrixAt(i, M); m.instanceMatrix.needsUpdate = true; } };
   return {
-    group, bulbs, light: POOL_LIGHT, felt: '#143aa6', envFloor: '#4f9aa8', bounce: { cR: '#7a262a', cW: '#cdbfa4', cT: '#6e4a30', cF: '#1c44b4', cP: '#c08a55' }, ready: props.ready,
+    group, bulbs, light: POOL_LIGHT, felt: '#143aa6', envFloor: '#4f9aa8', bounce: { cR: '#7a262a', cW: '#cdbfa4', cT: '#6e4a30', cF: '#1c44b4', cP: '#c08a55' }, skyline: [10.4, -51], ready: props.ready,
     // `extra` is optional: { beat: 0..1, calm: true to hold everything still }.
     step(dt, time, sky, bulbK, extra) {
       const calm = !!extra?.calm, beat = calm ? 0 : extra?.beat || 0; kick = Math.max(beat, kick - dt * 6, 0);

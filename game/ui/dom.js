@@ -57,7 +57,7 @@ export function oneTap(root, gap = 600, near = 40) {
 // each page. `show` turns to the page an item is on; the chosen one is shown the first time the row is laid out.
 export function pager(el, chosen) {
   const dots = h('div', { class: 's-dots', 'aria-hidden': 'true' }); let shown = false;
-  const show = (item, smooth) => { const all = [...el.children], i = all.indexOf(item), step = all[1] ? all[1].offsetLeft - all[0].offsetLeft : 0; if (i < 0 || !step || !el.clientWidth) return; const per = Math.max(1, Math.round(el.clientWidth / step)), to = Math.min(Math.floor(i / per) * per * step, el.scrollWidth - el.clientWidth); if (smooth && el.scrollTo) el.scrollTo({ left: to, behavior: 'smooth' }); else el.scrollLeft = to; };
+  const show = (item, smooth) => { const all = [...el.children], x0 = all[0]?.offsetLeft || 0, step = (all.find((q) => q.offsetLeft > x0)?.offsetLeft ?? x0) - x0, i = all.includes(item) && step ? Math.round((item.offsetLeft - x0) / step) : -1; /* counted in columns: colours stand two high */ if (i < 0 || !step || !el.clientWidth) return; const per = Math.max(1, Math.round(el.clientWidth / step)), to = Math.min(Math.floor(i / per) * per * step, el.scrollWidth - el.clientWidth); if (smooth && el.scrollTo) el.scrollTo({ left: to, behavior: 'smooth' }); else el.scrollLeft = to; };
   const mark = () => {
     const m = el.scrollWidth - el.clientWidth, n = m > 4 ? Math.ceil(el.scrollWidth / el.clientWidth - 0.05) : 1, k = n > 1 ? Math.round((el.scrollLeft / m) * (n - 1)) : 0; if (!shown && el.clientWidth) { shown = true; const c = chosen?.(); if (c) show(c); }
     if (dots.children.length !== n) dots.replaceChildren(...Array.from({ length: n }, () => h('i'))); dots.classList.toggle('off', n < 2); [...dots.children].forEach((d, i) => d.classList.toggle('on', i === k));
@@ -66,12 +66,16 @@ export function pager(el, chosen) {
 }
 // Marks which ends of a scrolling column have more beyond them, so the stylesheet can fade those.
 export function ends(el) { const mark = () => { el.classList.toggle('past', el.scrollTop > 6); el.classList.toggle('more', el.scrollTop < el.scrollHeight - el.clientHeight - 6); }; el.addEventListener('scroll', mark, { passive: true }); const o = new ResizeObserver(mark); o.observe(el); for (const c of el.children) o.observe(c); return mark; }
-// Where a long column is cut off at the bottom. Rows are given a little more (or less) air, so that the cut falls through the
-// middle of a plain row or just under a heading: then it is plain that there is more, and no button or picture is left cut in half.
+// Where a long column is cut off at the bottom: just under a whole row or a heading, never through a name, a line or a button. Rows are given
+// a little more air to get there (they cannot give any up: the crosses in them need their height). With too few rows for that the column itself ends a little higher (`--lift`).
 export function trim(el, pane) {
-  el.style.removeProperty('--air'); if (!el.clientHeight || el.scrollTop > 4 || pane.scrollHeight <= el.clientHeight) return; const foot = el.getBoundingClientRect().bottom, all = [...pane.querySelectorAll('.s-list li,.s-toggle,.s-slide,h3')]; let n = 0, best = null;
-  for (const x of all) { const q = x.getBoundingClientRect(), head = x.tagName === 'H3', need = head ? foot - q.bottom - 18 : foot - (q.top + q.height / 2), k = n + (head ? 0 : 0.5), each = k ? need / k : need ? 99 : 0; if (!head) n++; if (each > -5 && each < 20 && (!best || Math.abs(each) < Math.abs(best))) best = each; }
-  if (best) el.style.setProperty('--air', `${best.toFixed(2)}px`);
+  el.style.removeProperty('--air'); el.style.removeProperty('--lift'); if (!el.clientHeight || el.scrollTop > 4 || pane.scrollHeight <= el.clientHeight) return;
+  const row = 'li,.s-toggle,.s-slide', foot = el.getBoundingClientRect().bottom, all = [...pane.querySelectorAll('.s-list li,.s-toggle,.s-slide,h3,.s-card>p,.s-card,.s-post')].filter((x) => x.offsetHeight); let n = 0, best = null, up = Infinity;
+  for (const x of all) {
+    if (x.matches(row)) n++; const k = n + (x.matches('.s-card') ? x.querySelectorAll(row).length : 0), need = foot - x.getBoundingClientRect().bottom - (x.tagName === 'H3' ? 18 : 8), each = Math.max(0, k ? need / k : need > 2 ? 99 : 0);
+    if (need > -3 && each < 26 && (best == null || each < best)) best = each; if (need >= 0) up = Math.min(up, need);
+  }
+  if (best != null) el.style.setProperty('--air', `${best.toFixed(2)}px`); else if (up < 60) el.style.setProperty('--lift', `${up.toFixed(2)}px`);
 }
 // Arrow keys move along a row of choices, as they do on any radio group or tab list.
 export function arrows(box, sel) {

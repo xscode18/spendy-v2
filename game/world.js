@@ -46,7 +46,7 @@ export async function createWorld(canvas, clock, opts = {}) {
   const extra = { beat: 0, calm: false }, cam = createCamera(ctx), camera = cam.camera; ctx.cam = cam; cam.setCalm(calm);
   // Most of this paints pictures. A breath between the parts keeps the loading screen moving.
   // The setting comes first, so its pictures and models travel while the table is painted.
-  const sky = createSky(scene, renderer), baker = createBaker(renderer); let opening = open(opts.theme, !opts.manual); await breathe(); const stairs = createStairs(scene); await breathe(); await bit(paintTable(opening.next.felt)); const table = createTable(scene, opening.next.felt); await breathe(); const fx = createFx(scene, { quality }), contacts = createContacts(scene), hero = createHero(scene, clock, fx); Object.assign(ctx, { stairs, fx, sky, podium: hero.podium(), perch: hero.perch }); fx.behind(ctx.podium.x + 38 * Math.tan(0.25)); await breathe();
+  const sky = createSky(scene, renderer), baker = createBaker(renderer); let opening = open(opts.theme, !opts.manual); await breathe(); const stairs = createStairs(scene); await breathe(); await bit(paintTable(opening.next.felt)); const table = createTable(scene, opening.next.felt); await breathe(); const fx = createFx(scene, { quality }), contacts = createContacts(scene), hero = createHero(scene, clock, fx); Object.assign(ctx, { stairs, fx, sky, podium: hero.podium(), perch: hero.perch, feet: hero.feet }); fx.behind(ctx.podium.x); await breathe();
   const crew = createCups(ctx), die = createDie(scene); await breathe(); const cards = createCards(ctx, clock); await breathe(); crew.calm(calm); cards.setCalm(calm);
   let setting = null, chain = null, post = wantsPost(Q) ? (chain = createPost(renderer)) : null; post?.setup(Q); const shadows = createShadows(renderer, sky.sun); shadows.setup(Q.shadow, Q.taps, Q.soft, false, small()); shadows.whole(!!opts.manual);
   fx.rest([[-3.9, 4.6], [-4.3, 0.4], [3.8, -1.4], [4.2, 5.2], [3.7, 1.2]]);
@@ -91,7 +91,7 @@ export async function createWorld(canvas, clock, opts = {}) {
     return { name, next, late: first ? holdBack(next.group) : null, models: Promise.resolve(next.ready) };
   }
   let arrive = null;
-  function enter(name, next) { setting = next; if (calm) next.calm?.(true); themeName = name; next.group.visible = true; sky.theme(next.light); table.felt(next.felt); fx.setBulbs(next.bulbs); fx.motes(next.motes || 'pollen'); hero.theme(next); }
+  function enter(name, next) { setting = next; if (calm) next.calm?.(true); themeName = name; next.group.visible = true; sky.theme(next.light); table.felt(next.felt); fx.setBulbs(next.bulbs); fx.motes(next.motes || 'pollen'); fx.skyline(next.skyline, next.shells); hero.theme(next); }
   // The first setting. Everything the first picture shows is in the scene before the wait for its files begins, so the
   // graphics chip can build the shaders in the meantime.
   async function begin() {
@@ -129,7 +129,7 @@ export async function createWorld(canvas, clock, opts = {}) {
   const wq = V(), winGlow = new THREE.Color(0.34, 0.17, 0.035);
   function marker(m, i, k, real) { const on = i >= 0 ? k * (0.72 + Math.sin(time * 6) * (calm ? 0 : 0.28)) : 0; m.material.opacity = lerp(m.material.opacity, on, 1 - Math.exp(-real * 10)); if (i >= 0) { tilePos(i, wq); m.position.set(wq.x, wq.y - TH + 0.012, wq.z); const s = 1 + (m === aim && !calm ? Math.sin(time * 6) * 0.025 + 0.02 : 0); m.scale.set(s, 1, s); } m.visible = m.material.opacity > 0.01; }
   function step(dt, real = dt) {
-    time += real; U.uTime.value = time; if (packs()) tidy(real); stairs.step(dt); sky.step(real); fx.step(real, time, sky);
+    time += real; U.uTime.value = time; if (packs()) tidy(real); stairs.step(dt); sky.step(real); fx.step(real, time, sky, camera.position);
     marker(here, hereI, 0.8, real); marker(aim, aimI, 1, real);
     for (const c of cups.values()) if (c.party && !c.busy) crew.bop(c, time);
     crew.step(dt, real, time, camera); { const on = cam.shot?.name === 'win'; hero.winning = on ? (calm ? 2 : 1) : 0; extra.win = on; fx.clear = on && cam.since > 1.6; } hero.step(dt, time); extra.beat = sound?.beat || 0; extra.calm = calm; setting?.step(real, time, sky, sky.bulbK, extra); cards.step(real, time); cam.step(real, time);
@@ -203,7 +203,9 @@ export async function createWorld(canvas, clock, opts = {}) {
   }
 
   // Labels float in front of everything: they take the same tone curve on every level and no shade from what is behind.
-  function label(m) { m.toneMapped = true; m.blending = THREE.CustomBlending; m.blendSrc = THREE.SrcAlphaFactor; m.blendDst = THREE.OneMinusSrcAlphaFactor; m.blendSrcAlpha = THREE.ZeroFactor; m.blendDstAlpha = THREE.OneMinusSrcAlphaFactor; }
+  // `tail` slides the pointed part of a name plate along the plate (moves.js, inside), so it still points at the cup when the plate cannot.
+  const TAIL = '#ifdef USE_MAP\n vec2 lu = vMapUv; if (lu.y < .281 || lu.y > .648) lu.x -= uTail; diffuseColor *= texture2D(map, lu);\n#endif';
+  function label(m) { const tail = (m.userData.tail = { value: 0 }); m.onBeforeCompile = (s) => { s.uniforms.uTail = tail; s.fragmentShader = `uniform float uTail;\n${s.fragmentShader.replace('#include <map_fragment>', TAIL)}`; }; m.customProgramCacheKey = () => 'label'; m.toneMapped = true; m.blending = THREE.CustomBlending; m.blendSrc = THREE.SrcAlphaFactor; m.blendDst = THREE.OneMinusSrcAlphaFactor; m.blendSrcAlpha = THREE.ZeroFactor; m.blendDstAlpha = THREE.OneMinusSrcAlphaFactor; }
   label(show.tag.material); for (const b of crew.badges) label(b.material); glows(scene); whiten(scene); slim(scene); slim(cards.scene); await bit(stairs.paintMode(opts.mode || 'full')); setMode(opts.mode || 'full'); squeeze(scene); squeeze(cards.scene); cam.look('lobby'); await begin(); sky.time(hour, true); prime(); if (opts.manual) await limit(packed(), 6000); else await done(everything().filter(shown)); // bumps are still being worked out: until they arrive a surface is smooth
   const api = {
     step, render, resize, setRatio, setTier, get tier() { return tierName; }, snap: cam.snap, setMode, roll, clearDie, burst, celebrate, calmDown, pickTile, pokeSign, renderer, scene, camera, cam, sky, fx, crew, cards, table, hero, stairs, die, cups, lost: false, get dieSettled() { return state.dieSettled; }, waterRound: crew.waterRound,

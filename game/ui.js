@@ -29,7 +29,7 @@ export function createUI(root, on) {
   // Tells the game how much of the screen the controls cover. In a wide, short window they sit at the
   // side, so the picture keeps nearly the full height.
   const side = () => { const w = root.clientWidth, t = root.clientHeight; return t > 0 && t < 520 && w > t * 1.2; };
-  const report = () => { const s = side(); root.classList.toggle('s-side', s); const tray = ['lobby', 'win'].includes(dock.dataset.kind); pack(); on.layout(s ? 0 : top.offsetHeight, s ? (tray ? 8 : 50) : dock.offsetHeight, s && tray ? dock.offsetWidth : 0); };
+  const report = () => { const s = side(); root.classList.toggle('s-side', s); const tray = ['lobby', 'win'].includes(dock.dataset.kind); if (dock.dataset.kind === 'turn' && !s) root.style.setProperty('--tape', `${dock.offsetHeight - 56}px`); pack(); on.layout(s ? 0 : top.offsetHeight, s ? (tray ? 8 : 50) : dock.offsetHeight, s && tray ? dock.offsetWidth : 0); };
   let asked = 0; const relayout = () => { if (!side() || asked) return; asked = requestAnimationFrame(() => { asked = 0; report(); }); };
   new ResizeObserver(report).observe(dock); new ResizeObserver(report).observe(root);
 
@@ -39,7 +39,7 @@ export function createUI(root, on) {
   function setDock(kind, ...k) {
     const old = [...dock.children]; dock.replaceChildren(...k); dock.dataset.kind = root.dataset.dock = kind || ''; dock.classList.remove('in'); void dock.offsetWidth; dock.classList.add('in');
     if (old.length && dock.animate && !still()) {
-      for (const o of old) { o.inert = true; o.querySelectorAll('[id]').forEach((x) => x.removeAttribute('id')); } leaving.dataset.kind = dock.dataset.was || ''; leaving.replaceChildren(...old);
+      for (const o of old) { o.inert = true; o.querySelectorAll('[id]').forEach((x) => { if (!x.closest('svg')) x.removeAttribute('id'); }); /* a drawing needs its own */ } leaving.dataset.kind = dock.dataset.was || ''; leaving.replaceChildren(...old);
       const a = leaving.animate([{ transform: 'none', opacity: 1 }, { transform: 'translateY(46px)', opacity: 0 }], { duration: 170, easing: 'cubic-bezier(.5,0,.9,.5)', fill: 'forwards' }); a.onfinish = () => { if (leaving.contains(old[0])) leaving.replaceChildren(); a.cancel(); };
     }
     dock.dataset.was = kind || ''; report(); relayout(); if (keys && k.length && (document.activeElement === document.body || !document.activeElement)) dock.querySelector('.s-btn.big:not(:disabled)')?.focus({ preventScroll: true });

@@ -14,6 +14,7 @@ import { awards, countBack, countCard, countPlaces, countRoll, newStats, roundOv
 import { createBadges } from './features/badges.js';
 import { lookOf } from './features/styles.js';
 import { createReplay, seat, seeded } from './features/replay.js';
+import { askTilt, tiltAsks } from './features/tilt.js';
 import { createPhoto } from './features/photo.js';
 import { photo as takePhoto, send, winnerCard } from './features/share.js';
 
@@ -55,6 +56,7 @@ export async function mount(root, opts = {}) {
   function prefsChanged(key) {
     if (!key || ['sound', 'music', 'fx', 'haptics'].includes(key)) { setSound(); if (prefs.sound) sound.unlock(); }
     if (key === 'shake') prefs.shakeSet = !prefs.shake || still.matches; if (!key || key === 'shake') world.setCalm(!prefs.shake); if (key === 'theme') setTheme(prefs.theme); if (key === 'die') setDie(prefs.die); if (key === 'tier') setTier(prefs.tier); savePrefs();
+    if (key === 'tilt' && prefs.tilt) return askTilt().then((ok) => { if (ok || dead) return; prefs.tilt = false; savePrefs(); ui.toast('The phone said no to tilting'); });
   }
   // Reduce Motion can be switched on or off while the game is open.
   const stillChanged = () => { if (prefs.shakeSet || dead) return; prefs.shake = !still.matches; world?.setCalm(!prefs.shake); ui.sync(); };
@@ -71,13 +73,15 @@ export async function mount(root, opts = {}) {
       catch (e) { console.error(e); } finally { changing = null; if (!dead) await ui.wipe?.(false); }
     })(); return changing;
   }
+  // Whoever switched tilting on gets the iPhone's question once per visit, on the way into a game.
+  let asking = false; const retilt = () => { if (asking || !prefs.tilt || !tiltAsks()) return; asking = true; askTilt(); };
   function setDie(id) { if (!DICE.some(([d]) => d === id)) return; prefs.die = id; world.die?.skin?.(id); savePrefs(); }
   function setTier(t) { prefs.tier = ['low', 'medium', 'high', 'ultra'].includes(t) ? t : undefined; savePrefs(); let to = prefs.tier; if (!to) try { to = guessTier(world.renderer); } catch {} if (to) { world.setTier(to); resized(); } }
 
   const ui = createUI(root, {
     layout: (t, b, side = 0) => { safeArea = [t, b, side]; layout(); if (root.classList.contains('s-empty')) opts.onLobby?.(t, b); },
     add: (n) => addPlayer(n), remove: (id) => { S.players = S.players.filter((p) => p.id !== id); world.removeCup(id); sfx.tap(); save(); }, mode: (m) => { S.mode = m; world.setMode(m); save(); }, tier: setTier,
-    start: () => soon(start), resume: () => soon(resume), roll: () => throwIt && throwIt({ x: 0, z: 0 }), board: (v) => S.players[S.turn] && world.look(v ? 'board' : 'cup', S.players[S.turn].id, 0.4),
+    start: () => { retilt(); return soon(start); }, resume: () => { retilt(); return soon(resume); }, roll: () => throwIt && throwIt({ x: 0, z: 0 }), board: (v) => S.players[S.turn] && world.look(v ? 'board' : 'cup', S.players[S.turn].id, 0.4),
     menu: (f) => ui.menu(S, prefs, f, { badges: badges.list }), menuClosed: () => {}, prefs: prefsChanged,
     clearTimer: (id) => { S.timers = S.timers.filter((t) => t.id !== id); save(); ui.timers(S.timers); }, dropRule: (r) => { S.rules = S.rules.filter((x) => x !== r); save(); },
     kick, join, rematch, lobby: toLobby, color: setColor, style: setStyle, theme: setTheme, dieSkin: setDie,
@@ -109,7 +113,13 @@ export async function mount(root, opts = {}) {
     if (ui.menuOpen) ui.closeMenu(); halt(); S = now; world.setMode(S.mode); rebuild(); world.progress(S.players, true); restart(); ui.toast('Caught up with your other tab');
   }
   const cur = () => S.players[S.turn]; let jump = true; // after a resize the picture takes its place at once instead of sliding there
-  function layout() { if (!safeArea || !world) return; let [t, b, side] = safeArea; if (root.querySelector('.s-turn,.s-card-dock')) b -= 42; world.setSafe(real() === 'lobby' ? Math.max(18, t + 6) : Math.max(64, t + 14), b + 10); world.setShift(['photo', 'replay'].includes(phase) ? 0 : side / 2, jump); jump = false; if (phase === 'card') world.moveCard(b + 26, lift()); }
+  function layout() {
+    if (!safeArea || !world) return; let [t, b, side] = safeArea, up = real() === 'lobby' ? Math.max(18, t + 6) : Math.max(64, t + 14); if (root.querySelector('.s-turn,.s-card-dock')) b -= 42;
+    // Over a tall win panel the picture also takes the height of the Menu button: the winner stands at the other side of it.
+    if (real() === 'win' && !side) up = Math.min(up, Math.max(40, root.clientHeight - b - 235)); world.setSafe(up, b + 10);
+    world.setShift(['photo', 'replay'].includes(phase) ? 0 : side / 2, jump); jump = false; if (phase === 'card') world.moveCard(b + gap(), lift()); }
+  // Air between a card and the buttons under it. A very short screen has none to give away.
+  const gap = () => (root.clientHeight > 0 && root.clientHeight < 661 && !root.classList.contains('s-side') ? 0 : 26);
   // How much of the space under a card is taken by its own extra controls. The card gives way to those by getting a touch smaller, not by moving.
   const lift = () => { const e = root.classList.contains('s-side') ? null : root.querySelector('.s-dock:not(.s-leaving) .s-extra'); return e ? e.offsetHeight + 15 : 0; };
 
@@ -193,8 +203,11 @@ export async function mount(root, opts = {}) {
     }
   }
   function waitForRoll(p) {
-    phase = 'play'; clock.rate = 1; ui.bar(S); world.progress(S.players); world.look('cup', p.id, 0.5); world.mark(p.pos); world.tag(p.id); world.refill(p.id); buzz('turn'); ui.turn(p, rolled < 2); playMusic(p.pos >= WIN - 6 ? 'suspense' : 'play');
-    return new Promise((r) => { throwIt = (aim) => { throwIt = null; sound.unlock(); r(aim); }; });
+    phase = 'play'; clock.rate = 1; ui.bar(S); world.progress(S.players); world.look('cup', p.id, 0.5); world.mark(p.pos); world.tag(p.id); world.refill(p.id); const near = p.pos >= WIN - 6; buzz(near ? 'heart' : 'turn'); ui.turn(p, rolled < 2); playMusic(near ? 'suspense' : 'play');
+    const thrown = new Promise((r) => { throwIt = (aim) => { throwIt = null; sound.unlock(); r(aim); }; }), mine = throwIt;
+    // Close to Win the phone beats like a heart in the hand, with the one in the music: three times, then it lets go.
+    if (near) (async () => { for (let i = 0; i < 2; i++) { await clock.wait(1.05); if (throwIt !== mine) return; buzz('heart'); } })();
+    return thrown;
   }
   async function move(p, aim) {
     const g = game; ui.clearDock(); rolled++; p.rolls++; world.look('dice', null, 0.3); world.tag(null); await clock.wait(0.1);
@@ -214,7 +227,7 @@ export async function mount(root, opts = {}) {
       world.playing?.(p.id); world.mark(p.pos); world.glow(p.pos, 1);
       if (type === 'win') { await win(p); return true; }
       if (type === 'safe') world.burst('safe', p.id); else if (type === 'shotgun' && S.mode === 'full') world.burst('can', p.id); else if (type === 'snap') world.burst('camera', p.id); else if (type === 'shotgun' && S.mode === 'dry') world.burst('pushups', p.id); else if (type === 'dare' || type === 'rule' || type === 'swap') world.burst('spark', p.id); else if (type === 'tiktok' || type === 'social') world.burst('party', p.id);
-      await clock.wait(type === 'shotgun' ? 0.5 : 0.2); if (g !== game) return true;
+      await clock.wait(type === 'shotgun' ? (S.mode === 'full' ? 0.6 : 0.5) : 0.2); if (g !== game) return true;
 
       let pick;
       if (type === 'rule') pick = await ruleCard(p, info);
@@ -243,7 +256,7 @@ export async function mount(root, opts = {}) {
   // Shows a card and waits for a button.
   async function show(type, info, o = {}) {
     ui.clearDock(); clock.rate = 1; phase = 'card'; onCard = type; music('card'); const r = ui.choose(info, { ...o, color: 'red' });
-    const dock = root.querySelector('.s-dock'); dock.classList.add('hold'); world.showCard(type, o.text, dock.offsetHeight - 16, lift()).then(() => dock.classList.remove('hold')); return r;
+    const dock = root.querySelector('.s-dock'); dock.classList.add('hold'); world.showCard(type, o.text, dock.offsetHeight - 42 + gap(), lift()).then(() => dock.classList.remove('hold')); return r;
   }
   async function close() { phase = 'play'; onCard = ''; ui.clearDock(); music(scene); await world.hideCard(); }
   const another = (list) => { let i = -1; return () => list[(i = i < 0 ? Math.floor(Math.random() * list.length) : (i + 1) % list.length)]; };
@@ -266,7 +279,7 @@ export async function mount(root, opts = {}) {
     const done = clock.tween(info.chug, (k) => { if (left < 0) return; left = info.chug * (1 - k); draw(Math.max(0.01, left), info.chug); const s = Math.ceil(left); if (s !== last && s > 0) { last = s; sfx.tick(s <= 3); buzz('tap'); } }).then(() => 'done');
     const how = await Promise.race([early, done]); left = -1; if (g !== game) return 'go'; ringAgain = null; ui.ringOff(); if (how === 'done') { sfx.safe(); buzz('result'); } return 'go';
   }
-  async function waterRound() { const g = game; world.look('board', null, 0.5); world.mark(-1); world.tag(null); sfx.drips?.(); world.waterRound?.(); await clock.wait(0.2); if (g !== game) return; await show('water', card('water', S.mode)); if (g !== game) return; S.water = false; save(); badges.earn('water'); await close(); }
+  async function waterRound() { const g = game; world.look('board', null, 0.5); world.mark(-1); world.tag(null); sfx.drips?.(); world.waterRound?.(); await clock.wait(0.2); if (g !== game) return; await show('water', card('water', S.mode)); if (g !== game) return; S.water = false; save(); world.look('board', null, 0.5); await close(); if (g === game) await world.cheers('water'); badges.earn('water'); }
 
   /* ----- the end ----- */
   async function win(p) {

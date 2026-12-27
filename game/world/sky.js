@@ -17,7 +17,7 @@ export const POOL_LIGHT = {
   haze: ['#f6b48e', '#ec9688', '#8a5f9c', '#27306e'], skyK: [1.0, 0.92, 0.6, 0.13], zenith: ['#5d86d6', '#5a62bc', '#3f3790', '#0e1540'],
   tex: 'sky', front: 'sky_pool_front', yaw: 0.198,
   // Light over the left and right edge of the table, and what has settled on the wood: [colour, treads, table].
-  spill: [[['#3fb4c4', 0.5], ['#3fa6bc', 0.45], ['#3a86c0', 0.45], ['#2c7fd0', 0.6]], [['#3fb4c4', 0.4], ['#3fa6bc', 0.4], ['#5a78c8', 0.4], ['#2c7fd0', 0.6]]], cover: ['#ffffff', 0, 0], wet: 0,
+  spill: [[['#3fb4c4', 0.5], ['#3fa6bc', 0.45], ['#3a86c0', 0.45], ['#2c7fd0', 0.6]], [['#3fb4c4', 0.4], ['#3fa6bc', 0.4], ['#5a78c8', 0.4], ['#2c7fd0', 0.6]]], cover: ['#ffffff', 0, 0], wet: 0, cream: 0.2, // `cream`: how firmly cream paint holds its hue against coloured light
 };
 const SKY = /* glsl */ `
 varying vec3 d; uniform sampler2D map, front; uniform vec3 zen, haze; uniform float k, yaw, night, time, hasFront;
@@ -76,7 +76,7 @@ export function createSky(scene, renderer) {
   const frontOf = (l) => l?.front ?? (!l || ((l.tex ?? POOL_LIGHT.tex) === POOL_LIGHT.tex && (l.yaw ?? POOL_LIGHT.yaw) === POOL_LIGHT.yaw) ? POOL_LIGHT.front : null);
   const api = { spill: [C('#000'), C('#000')], sun, hemi, rim, dome, dir: V(0, 1, 0), bulbK: 1, night: 0, bakeEnv, get tod() { return tod; },
     // A theme with its own panorama gets no front picture unless it names one.
-    theme(l = {}) { L = { ...POOL_LIGHT, ...l }; const f = frontOf(l); u.map.value = tex(L.tex, { clamp: false }); u.hasFront.value = f ? 1 : 0; u.front.value = f ? tex(f, { clamp: true }) : u.map.value; u.yaw.value = L.yaw; U.uCovC.value.set(L.cover[0]); U.uCovK.value.set(L.cover[1], L.cover[2]); U.uWetK.value = L.wet; apply(); }, // The change is over about a second and a half after the move that caused it.
+    theme(l = {}) { L = { ...POOL_LIGHT, ...l }; const f = frontOf(l); u.map.value = tex(L.tex, { clamp: false }); u.hasFront.value = f ? 1 : 0; u.front.value = f ? tex(f, { clamp: true }) : u.map.value; u.yaw.value = L.yaw; U.uCovC.value.set(L.cover[0]); U.uCovK.value.set(L.cover[1], L.cover[2]); U.uWetK.value = L.wet; U.uCream.value = L.cream; apply(); }, // The change is over about a second and a half after the move that caused it.
     time(v, now) { if (Math.abs(v - wanted) > 1e-4) pace = Math.max(0.22, Math.abs(v - tod) / 1.4); wanted = v; if (now) { tod = v; apply(); } }, dim(v) { ambient = v; apply(); },
     step(dt) { if (Math.abs(wanted - tod) > 0.002) { tod += clamp(wanted - tod, -dt * pace, dt * pace); apply(); } }, dispose() { env?.dispose(); pm?.dispose(); pm = null; } };
   return api;

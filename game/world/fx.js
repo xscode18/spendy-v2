@@ -86,14 +86,17 @@ export function createFx(scene, { quality }) {
       fire = step(.0001, a2.w); curve = dot((viewMatrix * vec4(0., -1., 0., 0.)).xy, n) * a2.w * s / w; float wide = 1. + abs(curve); q = vec2(position.x * wide, position.y); cap = w / l; p.xy += d * (position.y * l - s * .8 * (1. - round)) + n * position.x * w * wide; c = vec4(a1.rgb, 1.); gl_Position = projectionMatrix * p; }`,
   `varying vec2 q; varying vec4 c; varying float cap, round, fire, curve; void main(){ float a; vec3 k = c.rgb; if (fire > .5) { float t = q.y * .5 + .5, u = 1. - t, x = (q.x - curve * u * u) / mix(.10, 1., pow(t, .7)), e = max(0., q.y - 1. + cap) / cap, w = x * x + e * e; a = exp(-w * 4.) * (1. - smoothstep(.7, 1., w)) * pow(t, 2.2) * 1.5; k = mix(k, vec3(max(k.r, max(k.g, k.b))), .55 * smoothstep(.8, 1., t)); }
     else if (round > .5) { float r = length(q); a = exp(-r * r * 5.) * (1. - smoothstep(.7, 1., r)); } else { float e = max(0., abs(q.y) - (1. - cap)) / cap, w = q.x * q.x + e * e; a = exp(-w * 4.5) * (1. - smoothstep(.75, 1., w)) * mix(.12, 1., smoothstep(-1., 1., q.y)); } gl_FragColor = vec4(k * a, 1.);${DIRECT('.7')}${OUT}}`, 5, { blending: THREE.AdditiveBlending });
-  const sp = Array.from({ length: spark.n }, () => ({ life: 0, max: 1, p: V(), v: V(), c: new THREE.Color(), size: 1, g: 0, d: 0, len: 0.03, tw: 0, hang: 0 })); let spi = 0, spLive = false;
+  const sp = Array.from({ length: spark.n }, () => ({ life: 0, max: 1, p: V(), v: V(), c: new THREE.Color(), size: 1, g: 0, d: 0, len: 0.03, tw: 0, hang: 0, air: false })); let spi = 0, spLive = false;
+  // Light in the sky is gone before it reaches what stands along the horizon (`skyline`: the height and depth of its top edge),
+  // measured along the line of sight. Otherwise leaves chop the falling streaks into crumbs and the burst seems to sit in the hedge.
+  let eye = null, line = [6, -30]; const above = (p) => (eye ? clamp((p.y - eye.y - ((line[0] - eye.y) * (eye.z - p.z)) / (eye.z - line[1])) / (0.045 * (eye.z - p.z))) : 1);
   // Anything of size 3 or more is a flash of light; the rest are sparks.
-  function emit(p, v, c, size, life, grav = 4, drag = 1.5, bright = 1) { const s = sp[spi]; s.p.copy(p); s.v.copy(v); s.c.copy(c).multiplyScalar(bright); s.size = size; s.life = s.max = life; s.g = grav; s.d = drag; s.len = 0.034; s.tw = 0; s.soft = 0; s.hang = 0; spi = (spi + 1) % spark.n; spLive = true; return s; }
+  function emit(p, v, c, size, life, grav = 4, drag = 1.5, bright = 1) { const s = sp[spi]; s.p.copy(p); s.v.copy(v); s.c.copy(c).multiplyScalar(bright); s.size = size; s.life = s.max = life; s.g = grav; s.d = drag; s.len = 0.034; s.tw = 0; s.soft = 0; s.hang = 0; s.air = false; spi = (spi + 1) % spark.n; spLive = true; return s; }
   const ball = (r) => v0.set(rand(-1, 1), rand(-1, 1), rand(-1, 1)).normalize().multiplyScalar(r);
   function stepSparks(dt, time) {
     if (!spLive) { spark.o.visible = false; return; } spLive = false; let n = 0; const { a0, a1, a2 } = spark.a;
     for (const s of sp) { if (s.life <= 0) continue; spLive = true; s.life -= dt; s.v.y -= s.g * dt; s.v.multiplyScalar(Math.exp(-s.d * dt)); s.p.addScaledVector(s.v, dt); if (s.hit && s.v.y < 0 && s.p.y < topAt(s.p.x, s.p.z) + 0.02) { s.v.y *= -0.4; s.v.x *= 0.6; s.v.z *= 0.6; }
-      const k = clamp(s.life / s.max), flash = s.size >= 3, f = flash ? k * k : Math.min(1, k * 2.2) * (s.tw ? (Math.sin(time * 34 + s.tw * 60) > lerp(0.75, -1, k) ? 1 : 0.12) : 1) * (s.soft ? 0.12 + 0.88 * clamp((s.max - s.life) / s.soft) ** 1.5 : 1), cool = flash ? 1 : 0.35 + 0.65 * k; let i = n * 4; a0[i] = s.p.x; a0[i + 1] = s.p.y; a0[i + 2] = s.p.z; a0[i + 3] = flash ? s.size * (1.15 - k * 0.3) * 0.5 : s.size * 0.085 * (0.55 + k * 0.45);
+      const k = clamp(s.life / s.max), flash = s.size >= 3, f = flash ? k * k : Math.min(1, k * 2.2) * (s.tw ? (Math.sin(time * 34 + s.tw * 60) > lerp(0.75, -1, k) ? 1 : 0.12) : 1) * (s.soft ? 0.12 + 0.88 * clamp((s.max - s.life) / s.soft) ** 1.5 : 1) * (s.air ? ease.io(above(s.p)) : 1), cool = flash ? 1 : 0.35 + 0.65 * k; let i = n * 4; a0[i] = s.p.x; a0[i + 1] = s.p.y; a0[i + 2] = s.p.z; a0[i + 3] = flash ? s.size * (1.15 - k * 0.3) * 0.5 : s.size * 0.085 * (0.55 + k * 0.45);
       a1[i] = s.c.r * f; a1[i + 1] = s.c.g * f * cool; a1[i + 2] = s.c.b * f * cool; a1[i + 3] = flash ? 1 : 0; const l = s.len; a2[i] = s.v.x * l; a2[i + 1] = s.v.y * l; a2[i + 2] = s.v.z * l; a2[i + 3] = s.hang; n++; }
     spark.flush(n);
   }
@@ -215,18 +218,19 @@ export function createFx(scene, { quality }) {
   }
 
   /* ----- fireworks: a shell climbs, breaks, and its light falls on the party ----- */
-  const shells = Array.from({ length: 5 }, () => ({ on: false, p: V(), v: V(), t: 0, tick: 0 })), GOLDC = new THREE.Color('#ffc46a'), pulse = new THREE.Color(0, 0, 0);
-  function firework(p) {
-    const s = shells.find((x) => !x.on); if (!s) return; s.on = true; s.t = rand(0.55, 0.75); s.tick = 0; s.v.set(rand(-1.5, 1.5), 17, 0); s.p.copy(p).addScaledVector(s.v, -s.t); s.p.y += 7 * s.t * s.t * 0.5;
+  const shells = Array.from({ length: 5 }, () => ({ on: false, p: V(), v: V(), t: 0, tick: 0, k: 1 })), GOLDC = new THREE.Color('#ffc46a'), pulse = new THREE.Color(0, 0, 0);
+  // `k` is its size: a burst nearer than the usual 65 units is made smaller, so it looks the same from the table.
+  function firework(p, k = 1) {
+    const s = shells.find((x) => !x.on); if (!s) return; s.on = true; s.k = k; s.t = rand(0.55, 0.75); s.tick = 0; s.v.set(rand(-1.5, 1.5) * k, 17 * k, 0); s.p.copy(p).addScaledVector(s.v, -s.t); s.p.y += 7 * k * s.t * s.t * 0.5;
   }
-  function burst(p) {
-    const c = PARTY[(Math.random() * 3) | 0], c2 = Math.random() < 0.5 ? PARTY[1] : c, kind = Math.random(), R = rand(11, 15), n = Math.round(120 * Q.fx) + 20; emit(p, v0.set(0, 0, 0), c, 6, 0.16, 0, 1, lerp(0.35, 1.1, dusk));
-    for (let i = 0; i < n; i++) { const ring = kind > 0.7, a = (i / n) * PI2, inner = i % 3 === 0, own = Math.random(), v = ring && !inner ? v0.set(Math.cos(a), Math.sin(a), rand(-0.1, 0.1)).multiplyScalar(R * rand(0.88, 1.04)) : ball(R * (inner ? rand(0.3, 0.55) : 0.62 + 0.42 * Math.sqrt(own))), s = emit(p, v, kind < 0.3 ? GOLDC : inner ? c2 : c, lerp(1.1, 2.3, own), kind < 0.3 ? rand(1.4, 2.4) : rand(0.9, 1.7), kind < 0.3 ? 4.4 : 3, 1.7, (c === PARTY[1] ? 1.3 : 2.1) * lerp(0.62, 1, dusk) * lerp(0.45, 1.25, own));
+  function burst(p, k = 1) {
+    const c = PARTY[(Math.random() * 3) | 0], c2 = Math.random() < 0.5 ? PARTY[1] : c, kind = Math.random(), R = rand(11, 15) * k, n = Math.round(120 * Q.fx) + 20; emit(p, v0.set(0, 0, 0), c, Math.max(3, 6 * k), 0.16, 0, 1, lerp(0.35, 1.1, dusk));
+    for (let i = 0; i < n; i++) { const ring = kind > 0.7, a = (i / n) * PI2, inner = i % 3 === 0, own = Math.random(), v = ring && !inner ? v0.set(Math.cos(a), Math.sin(a), rand(-0.1, 0.1)).multiplyScalar(R * rand(0.88, 1.04)) : ball(R * (inner ? rand(0.3, 0.55) : 0.62 + 0.42 * Math.sqrt(own))), s = emit(p, v, kind < 0.3 ? GOLDC : inner ? c2 : c, lerp(1.1, 2.3, own) * k, kind < 0.3 ? rand(1.4, 2.4) : rand(0.9, 1.7), (kind < 0.3 ? 4.4 : 3) * k, 1.7, (c === PARTY[1] ? 1.3 : 2.1) * lerp(0.62, 1, dusk) * lerp(0.45, 1.25, own));
       // No two alike: a hot head, a thin tail of its own length that sags, and here and there a last twinkle where the spark went out.
-      s.p.addScaledVector(s.v, 0.09); s.soft = 0.3; s.len = (kind < 0.3 ? 0.34 : 0.24) * rand(0.45, 1.15); s.hang = rand(0.1, 0.2); s.hit = false; if (i % 3 === 0) { const w = emit(p, v1.copy(v).multiplyScalar(1.02), c === PARTY[1] ? c : GOLDC, rand(0.7, 1.1), s.max + rand(0.2, 0.6), s.g, 1.7, 2.6 * lerp(0.62, 1, dusk)); w.len = 0.004; w.soft = s.max * 0.85; w.tw = Math.random(); w.hit = false; } }
-    smoke(p, dv.set(0.4, 0.2, 0), tmp.set('#8f93b8'), 2.6, 1.6, { alpha: 0.12, grow: 1.4, drag: 1 }); pulse.copy(kind < 0.3 ? GOLDC : c).multiplyScalar(0.75);
+      s.p.addScaledVector(s.v, 0.09); s.soft = 0.3; s.len = (kind < 0.3 ? 0.34 : 0.24) * rand(0.45, 1.15); s.hang = rand(0.1, 0.2); s.hit = false; s.air = true; if (i % 3 === 0) { const w = emit(p, v1.copy(v).multiplyScalar(1.02), c === PARTY[1] ? c : GOLDC, rand(0.7, 1.1) * k, s.max + rand(0.2, 0.6), s.g, 1.7, 2.6 * lerp(0.62, 1, dusk)); w.len = 0.004; w.soft = s.max * 0.85; w.tw = Math.random(); w.hit = false; w.air = true; } }
+    smoke(p, dv.set(0.4, 0.2, 0), tmp.set('#8f93b8'), 2.6 * k, 1.6, { alpha: 0.12, grow: 1.4, drag: 1 }); pulse.copy(kind < 0.3 ? GOLDC : c).multiplyScalar(0.75);
   }
-  function stepShells(dt) { for (const s of shells) if (s.on) { s.t -= dt; s.v.y -= 14 * dt; s.p.addScaledVector(s.v, dt); s.tick += dt; if (s.tick > 0.02) { s.tick = 0; const e = emit(s.p, v0.set(rand(-0.5, 0.5), rand(-2, 0), 0), GOLDC, 0.9, rand(0.2, 0.45), 2, 1, 2); e.len = 0.06; e.hit = false; } if (s.t <= 0) { s.on = false; burst(s.p); } } }
+  function stepShells(dt) { for (const s of shells) if (s.on) { s.t -= dt; s.v.y -= 14 * s.k * dt; s.p.addScaledVector(s.v, dt); s.tick += dt; if (s.tick > 0.02) { s.tick = 0; const e = emit(s.p, v0.set(rand(-0.5, 0.5), s.v.y * 0.5, 0), GOLDC, 0.9 * s.k, rand(0.2, 0.45), 2, 2.5, 2); e.len = 0.12; /* long enough to join up into one thin trail */ e.hit = false; e.air = true; } if (s.t <= 0) { s.on = false; burst(s.p, s.k); } } }
 
   /* ----- a spotlight: a pool of light on the board and the dusty beam above it ----- */
   const cone = new THREE.CylinderGeometry(0.16, 1.15, 9, 28, 1, true); cone.translate(0, 4.5, 0);
@@ -257,20 +261,21 @@ export function createFx(scene, { quality }) {
   let still = 1; // no fireflies while someone is celebrating: out of focus they look like dirt on the lens
   function stepMotes(dt, night) { still += ((show > 0 ? 0 : 1) - still) * (1 - Math.exp(-dt * 5)); if (!MO) return; mote.o.visible = kind !== 'none'; if (kind === 'none') return; const { position: P, color: C, size: S } = mote.a; for (let i = 0; i < MO; i++) { const m = ms[i]; m.a += dt * m.b; m.p.x += Math.sin(m.a) * dt * 0.22 + dt * 0.06; m.p.y += Math.cos(m.a * 0.7) * dt * 0.16; m.p.z += Math.cos(m.a * 0.9) * dt * 0.16; if (m.p.x > 9) m.p.x = -9; if (m.home) m.p.set(m.home.x + Math.sin(m.a * 0.8) * 0.45, m.home.y + Math.sin(m.a * 1.1 + 1) * 0.4, m.home.z + Math.cos(m.a * 0.6) * 0.5); m.p.toArray(P, i * 3); const fly = m.fly && kind === 'pollen', f = fly ? night * still * Math.max(0, Math.sin(m.a * 1.6)) ** 3 * 9 : (1 - night) * (0.16 + 0.12 * Math.sin(m.a * 2)), c = fly ? ember : gold; C[i * 3] = c.r * f; C[i * 3 + 1] = c.g * f; C[i * 3 + 2] = c.b * f; S[i] = fly ? 0.1 : 0.085; } for (const n in mote.g.attributes) mote.g.attributes[n].needsUpdate = true; }
 
-  let show = 0, kind = 'pollen', next = 0, skyX = 0;
+  let show = 0, kind = 'pollen', next = 0, skyX = 0, deep = -47;
   const all = [spark.o, billow.o, beads.o, wetG.o, rope, beam, conf.m];
   const api = {
     emit, ball, puff, smoke, dustRing, splash, splat, bead, conf1, ribbon, feed, stream, lash, firework, trail, spot, flicker, rest, setBulbs, steps, pong, spawn, get bulbs() { return bulbs; }, points: [halo, mote], calm(v) { calm = v; },
-    party(s) { party = Math.max(party, s); }, partyOff() { party = 0; }, dim(k) { dark = k; }, tense(k) { tense = calm ? 0 : k; }, show(v) { show = v; next = 0; }, behind(x) { skyX = x; }, drinkColor(c) { drinkC.set(c); }, get drink() { return drinkC; }, water: WATER,
+    party(s) { party = Math.max(party, s); }, partyOff() { party = 0; }, dim(k) { dark = k; }, tense(k) { tense = calm ? 0 : k; }, show(v) { show = v; next = 0; }, behind(x) { skyX = x; }, skyline(l = [6, -30], z = -47) { line = l; deep = z; }, drinkColor(c) { drinkC.set(c); }, get drink() { return drinkC; }, water: WATER,
     scale(k) { for (const p of [halo, mote]) p.m.uniforms.k.value = k; rm.uniforms.uPx.value = k; }, clearPong() { pong.items.forEach((b) => { if (!b.keep) b.on = false; }); pong.live = true; }, motes(k) { kind = k; },
     // Shows everything once so its shaders are compiled before the game starts.
     warm() { all.forEach((o) => { o.visible = true; }); },
     clear: false,
-    step(dt, time, sky) {
+    step(dt, time, sky, from) {
+      eye = from || eye;
       dusk = sky.night ?? 1;
       if (sky.sun) { L.uSun.value.copy(sky.dir); L.uSunC.value.copy(sky.sun.color).multiplyScalar(sky.sun.intensity / Math.PI); L.uSky.value.copy(sky.hemi.color).multiplyScalar(sky.hemi.intensity * 0.32 + 0.24); L.uGnd.value.copy(sky.hemi.groundColor).multiplyScalar(sky.hemi.intensity * 0.32 + 0.1); for (let i = 0; i < 3; i++) tmp.copy(U.uBulb.value[i]).multiplyScalar(0.035), L.uSky.value.add(tmp), L.uGnd.value.add(tmp); }
       stepBulb(dt, time, sky.bulbK); U.uFlash.value.add(pulse).multiplyScalar(Math.exp(-dt * 3.4)); pulse.setRGB(0, 0, 0);
-      if (show > 0) { next -= dt; if (next < 0 && !calm) { next = rand(0.35, 0.8); firework(dp.set(skyX + rand(-9, 9), rand(13, 24), rand(-52, -42))); } if (Math.random() < dt * (calm ? 9 : 26) * Q.fx) conf1(dp.set(rand(-5, 5), 12, rand(-13, -5)), dv.set(rand(-1, 1), -1, rand(-0.5, 1.5))); }
+      if (show > 0) { next -= dt; if (next < 0 && !calm) { next = rand(0.35, 0.8); const k = (17 - deep) / 64, z = deep + rand(-5, 5) * k; firework(dp.set(skyX - (z + 9) * 0.255 + rand(-9, 9) * k, 4.8 + rand(9.8, 16.4) * k, z), k); } if (Math.random() < dt * (calm ? 9 : 26) * Q.fx) conf1(dp.set(rand(-5, 5), 12, rand(-13, -5)), dv.set(rand(-1, 1), -1, rand(-0.5, 1.5))); }
       stepShells(dt); stepLamp(dt, time); stepSparks(dt, time); stepSmoke(dt); stepBeads(dt, time); stepWet(dt); stepLashes(dt); stepRopes(dt); stepMotes(dt, sky.night); stepConf(dt, time); stepPong(dt);
     },
     contacts(k) { for (const b of pong.items) if (b.on) { const g = groundAt(b.p.x, b.p.z); k.add(b.p.x, g, b.p.z, 0.13, b.p.y - 0.16 - g, 0.9); } },
@@ -281,7 +286,7 @@ export function createFx(scene, { quality }) {
 /* ----- the shotgun can: drops in, shakes, bursts, empties into the cup, crumples and is thrown away ----- */
 const CAN = [[0.001, 0.03], [0.17, 0.03], [0.2, 0], [0.235, 0.005], [0.29, 0.07], [0.3, 0.1], ...Array.from({ length: 13 }, (_, i) => [0.3, 0.16 + i * 0.0633]), [0.3, 0.98], [0.292, 1.02], [0.252, 1.095], [0.25, 1.11], [0.262, 1.12], [0.264, 1.135], [0.252, 1.14], [0.242, 1.12], [0.236, 1.085], [0.001, 1.085]], CS = 0.86, HOLE = 0.27;
 export function createCan(scene, fx) {
-  let made = null; const c = { phase: '', t: 0, cup: null, side: 1, yaw: 0, roll: 0, p: V(), v: V(), from: V(), hiss: 0, crush: 0, spin: V(), jolt: 0 }, hole = V(), dir = V(), tmp = V(), v = V(); let pop = null, stream = null, gush = null;
+  let made = null; const c = { phase: '', t: 0, cup: null, side: 1, yaw: 0, roll: 0, p: V(), v: V(), from: V(), hiss: 0, crush: 0, spin: V(), jolt: 0 }, hole = V(), dir = V(), tmp = V(), v = V(); let pop = null, stream = null, gush = null, core = null;
   function build() {
     const g = lathe(CAN, 34), p = g.attributes.position, u = g.attributes.uv; for (let i = 0; i < p.count; i++) u.setY(i, clamp((p.getY(i) - 0.05) / 1.0, 0.002, 0.998));
     // The crushed shape: pinched in the middle, creased, bent over and half as tall.
@@ -295,32 +300,38 @@ export function createCan(scene, fx) {
     const o = new THREE.Group(); o.add(body); body.position.y = -0.57; o.visible = false; o.scale.setScalar(CS); scene.add(o); made = { o, body, tab, gap };
   }
   build();
-  // Held at the cup's side, at least 0.2 clear of it, with the hole on the far side: the spray goes out over the edge.
-  const OUT_X = 0.86, OUT_Y = 0.86, OUT_Z = 0.1, FACE = (m) => (m > 0 ? -0.72 : -2.42);
+  // Held at the cup's side and well above it, clear of the stacks on the table. The hole looks at the camera and in over the cup, so
+  // the spray crosses the dark risers behind instead of leaving over the edge of the board.
+  const OUT_X = 0.84, OUT_Y = 1.3, OUT_Z = 0.12, FACE = (m) => (m > 0 ? -2.12 : -1.02), REST = -0.05, KICK = 0.27; // KICK: about 15 degrees
+  // Two ribbons, one inside the other: amber drink with a core of cream. The one drawn last has to be the core.
+  const twin = () => { const a = fx.ribbon(fx.drink, { life: 0.42, g: 9 }), b = fx.ribbon(fx.drink, { life: 0.36, g: 9 }), late = b.id > a.id; [gush, core] = late ? [a, b] : [b, a]; gush.w = 0.15; gush.foam = 0.06; core.w = 0.062; core.c.set('#ffe0a0'); core.foam = 0.6; };
   // Both colours are printed anyway, for the cans standing about on the table.
   function dress(col) { const w = T.canPrint(col), m = made.body.material; if (m.map === w.map) return; m.map = w.map; m.metalnessMap = m.roughnessMap = w.orm; m.normalMap = w.normalMap; }
+  const dent = () => { made.body.morphTargetInfluences[0] = c.crush; made.tab.position.y = -c.crush * 0.5; made.gap.scale.setScalar(1 - c.crush * 0.3); made.gap.position.set(0.303 * (1 - c.crush * 0.28), HOLE * (1 - c.crush * 0.44), 0); };
   const place = (x, y, z) => c.p.set(c.cup.root.position.x + x, c.cup.root.position.y + y, c.cup.root.position.z + z);
   const mouth = () => { made.o.updateMatrixWorld(); made.gap.getWorldPosition(hole); dir.set(1, 0, 0).transformDirection(made.o.matrixWorld); };
-  function jet(k, time) {
-    mouth(); v.copy(dir).multiplyScalar(5.6 * k); v.y += 1.7 * k; v.x += Math.sin(time * 40) * 0.5; v.z += Math.sin(time * 53) * 0.5; if (k > 0.25) { gush ||= fx.ribbon(FOAMY, { w: 0.13, life: 0.34, foam: 1, g: 11 }); fx.feed(gush, hole, v, k * (0.75 + 0.35 * Math.sin(time * 71))); } const n = Math.ceil(k * 6);
-    for (let i = 0; i < n; i++) { tmp.copy(v).multiplyScalar(0.65 + Math.random() * 0.6); tmp.x += rand(-1, 1) * k; tmp.y += rand(-0.8, 1.2) * k; tmp.z += rand(-1, 1) * k; const f = i % 3; fx.bead(hole, tmp, f ? rand(0.009, 0.026) : rand(0.016, 0.04), f ? FOAMY : fx.drink, f ? 0.92 : 0, 12); } if (Math.random() < k * 0.8) fx.smoke(hole, tmp.copy(v).multiplyScalar(0.55), FOAMY, 0.13, 0.5, { alpha: 0.4, grow: 2.1, rise: -1.6, drag: 2.4 });
+  // For the first moment it shoots out twice as far. `n` drops at once: a handful a frame, a whole burst at the bang.
+  function jet(k, time, n = Math.ceil(k * 6)) {
+    mouth(); const far = 1 + 0.45 * (1 - ease.io(clamp((c.t - 0.13) / 0.3))); v.set(-c.side * 3.1, 4.5, 1.5).multiplyScalar(k * far); v.x += Math.sin(time * 40) * 0.35; v.y += Math.sin(time * 31) * 0.3; v.z += Math.sin(time * 53) * 0.3; if (k > 0.25) { if (!gush) twin(); const w = k * (far > 1.2 ? 1.25 : 0.85 + 0.25 * Math.sin(time * 71)); fx.feed(gush, hole, v, w); fx.feed(core, hole, v, w); }
+    for (let i = 0; i < n; i++) { tmp.copy(v).multiplyScalar(0.6 + Math.random() * 0.65); tmp.x += rand(-1, 1) * k; tmp.y += rand(-0.9, 1.3) * k; tmp.z += rand(-0.7, 0.7) * k; const f = i % 4 === 0; fx.bead(hole, tmp, f ? rand(0.016, 0.034) : rand(0.024, 0.062), f ? FOAMY : fx.drink, f ? 0.92 : 0.1, 11); }
   }
   const FOAMY = new THREE.Color('#fff3df');
   return {
     get on() { return !!c.phase; }, get phase() { return c.phase; }, get cup() { return c.cup; }, get side() { return c.side; }, get crush() { return c.crush; }, set crush(k) { c.crush = k; }, warm() { made.o.visible = true; },
-    start(cup, onPop) { c.cup = cup; c.side = cup.root.position.x < -0.3 ? -1 : 1; dress(canColor(cup.color)); c.phase = 'in'; c.t = 0; c.crush = 0; c.hiss = 0; c.jolt = 0; pop = onPop; stream = gush = null; made.gap.visible = false; made.o.visible = true; },
+    start(cup, onPop) { c.cup = cup; c.side = cup.root.position.x < -0.3 ? -1 : 1; dress(canColor(cup.color)); c.phase = 'in'; c.t = 0; c.crush = 0; c.hiss = 0; c.jolt = 0; pop = onPop; stream = gush = core = null; made.gap.visible = false; made.o.visible = true; },
     // Tip the can over the cup and let it run. `k` goes 0 to 1 while it moves into place.
     pour() { if (!c.phase || c.phase === 'toss') return false; if (c.t >= 0 && !made.gap.visible) { made.gap.visible = true; } c.phase = 'pour'; c.t = 0; c.end = 0; c.foam = 0; c.from.copy(made.o.position); c.y0 = c.yaw; c.r0 = c.roll; stream = null; return true; },
     toss() { if (!c.phase || c.phase === 'toss') return; c.phase = 'toss'; c.t = 0; const s = c.p.x + c.side * 0.3 > 0 ? 1 : -1; c.v.set(s * 4.7, 5.6, 1.2); /* lands beside the table, short of anything that stands further out */ c.spin.set(rand(5, 8), rand(-3, 3), -s * 11); c.p.copy(made.o.position); c.hits = 0; stream = null; },
     clear() { c.phase = ''; made.o.visible = false; },
     step(dt, time, calm) {
-      if (!c.phase || dt <= 0) return; c.t += dt; const o = made.o, m = c.side; let shake = 0;
-      if (c.phase === 'in') { const k = clamp(c.t / 0.12); place(m * OUT_X, OUT_Y + (1 - ease.out(k)) * 2.6, OUT_Z); c.yaw = FACE(m) + (1 - k) * 3 * m; c.roll = m * -0.16 * k; o.scale.set(CS, CS * (1 + (1 - k) * 0.2), CS); if (c.t > 0.12) { shake = calm ? 0 : 1; o.scale.setScalar(CS * (1 + 0.05 * clamp((c.t - 0.12) / 0.14))); } if (c.t >= 0.27) { c.phase = 'spray'; c.t = 0; c.hiss = 1; c.jolt = 1; made.gap.visible = true; o.scale.setScalar(CS); pop?.(); } }
-      else if (c.phase === 'spray') { c.hiss = c.t < 0.45 ? 1 : Math.max(0, c.hiss - dt * 1.5); c.jolt *= Math.exp(-dt * 6); place(m * (OUT_X - c.jolt * 0.05), OUT_Y + c.jolt * 0.2 + Math.sin(time * 2.2) * 0.02, OUT_Z - c.jolt * 0.16); c.yaw = FACE(m); c.roll = m * (-0.16 + c.jolt * 0.3); shake = c.hiss * 0.28; if (c.hiss > 0.02) jet(c.hiss, time); if (c.t > 600) c.phase = ''; }
+      if (!c.phase || dt <= 0) return; c.t += dt; const o = made.o, m = c.side; let shake = 0, bang = false;
+      if (c.phase === 'in') { const k = clamp(c.t / 0.12); place(m * OUT_X, OUT_Y + (1 - ease.out(k)) * 2.6, OUT_Z); c.yaw = FACE(m) + (1 - k) * 3 * m; c.roll = m * REST * k; o.scale.set(CS, CS * (1 + (1 - k) * 0.2), CS); if (c.t > 0.12) { shake = calm ? 0 : 1; o.scale.setScalar(CS * (1 + 0.05 * clamp((c.t - 0.12) / 0.14))); } if (c.t >= 0.24) { c.phase = 'spray'; c.t = 0; c.hiss = 1; c.jolt = 1; made.gap.visible = true; o.scale.setScalar(CS); pop?.(); bang = true; } }
+      // The bang, all in one frame, which is then held: kicked back, dented, and the first of the drink already out.
+      if (c.phase === 'spray') { c.hiss = c.t < 0.45 ? 1 : Math.max(0, c.hiss - dt * 1.5); c.jolt *= Math.exp(-dt * 6); const j = calm ? c.jolt * 0.4 : c.jolt; place(m * (OUT_X + j * 0.13), OUT_Y - j * 0.04 + Math.sin(time * 2.2) * 0.02, OUT_Z - j * 0.16); c.yaw = FACE(m); c.roll = m * (REST - j * KICK); c.crush = 0.24 + 0.34 * j; shake = bang ? 0 : c.hiss * 0.2; if (c.hiss > 0.02) { if (bang) { o.position.copy(c.p); o.rotation.set(0, c.yaw, c.roll, 'ZYX'); dent(); jet(1, time, calm ? 12 : 34); } else jet(c.hiss, time); } if (c.t > 600) c.phase = ''; }
       else if (c.phase === 'pour') { const k = ease.io(clamp(c.t / 0.2)); place(m * 0.29, 1.4, 0); o.position.lerpVectors(c.from, c.p, k); c.yaw = lerp(c.y0, m > 0 ? 0 : -Math.PI, k); c.roll = lerp(c.r0, -m * 1.72, k); c.wet = k >= 1; }
       else if (c.phase === 'toss') { c.v.y -= 17 * dt; c.p.addScaledVector(c.v, dt); c.yaw += c.spin.y * dt; c.roll += c.spin.z * dt; o.rotation.x += c.spin.x * dt; const g = topAt(c.p.x, c.p.z) + 0.2; if (c.v.y < 0 && c.p.y < g && c.p.y > g - (g < -1 ? 1.2 : 0.5)) { c.p.y = g; c.v.y *= -0.38; c.v.x *= 0.7; c.spin.multiplyScalar(0.5); if (c.hits++ < 2) { sfx.clonk?.(); fx.splash(c.p, 3, 0.4, 0.3); } } const s = clamp((2.1 - c.t) / 0.25); o.scale.setScalar(Math.max(0.001, CS * s)); if (s <= 0 || c.p.y < -6) { c.phase = ''; o.visible = false; return; } o.position.copy(c.p); }
       if (c.phase !== 'pour') o.position.copy(c.p); if (shake) { o.position.x += Math.sin(time * 151) * 0.05 * shake; o.position.y += Math.sin(time * 127) * 0.05 * shake; }
-      o.rotation.set(c.phase === 'toss' ? o.rotation.x : 0, c.yaw, c.roll + Math.sin(time * 163) * 0.13 * shake, 'ZYX'); made.body.morphTargetInfluences[0] = c.crush; made.tab.position.y = -c.crush * 0.5; made.gap.scale.setScalar(1 - c.crush * 0.3); made.gap.position.set(0.303 * (1 - c.crush * 0.28), HOLE * (1 - c.crush * 0.44), 0);
+      o.rotation.set(c.phase === 'toss' ? o.rotation.x : 0, c.yaw, c.roll + Math.sin(time * 163) * 0.13 * shake, 'ZYX'); dent();
       // Crumpling moves the hole, so the hand follows: it is the hole that stays over the middle of the cup.
       if (c.phase === 'pour') { const k = ease.io(clamp(c.t / 0.2)), q = c.cup.root.position; mouth(); o.position.x += (q.x - hole.x) * k; o.position.z += (q.z - hole.z) * k; }
       // Only once the hole points straight down does it run: from the hole itself, every frame, to the drink below it.

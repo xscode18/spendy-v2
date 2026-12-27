@@ -12,7 +12,7 @@ export const U = {
   uHaze: { value: new THREE.Color('#ffb48a') }, uHazeK: { value: new THREE.Vector4(48, 150, 0, 0.62) }, uTorch: { value: new THREE.Vector4(0, 0, 0, 0) }, uFlash: { value: new THREE.Color(0, 0, 0) },
   uWarm: { value: new THREE.Color('#ff9a4a') }, uSoft: { value: 1 },
   // What a setting does to the table: coloured light from the left and right, what lies on the wood (colour, amount), how wet it is, how dark the evening is.
-  uSpL: { value: new THREE.Color(0, 0, 0) }, uSpR: { value: new THREE.Color(0, 0, 0) }, uCovC: { value: new THREE.Color(1, 1, 1) }, uCovK: { value: new THREE.Vector2(0, 0) }, uWetK: { value: 0 }, uNite: { value: 0 },
+  uSpL: { value: new THREE.Color(0, 0, 0) }, uSpR: { value: new THREE.Color(0, 0, 0) }, uCovC: { value: new THREE.Color(1, 1, 1) }, uCovK: { value: new THREE.Vector2(0, 0) }, uWetK: { value: 0 }, uNite: { value: 0 }, uCream: { value: 0 },
   uShMap: { value: null }, uShDep: { value: null }, uShK: { value: new THREE.Vector4(11, 1, 0, 0) }, uHdr: { value: 0 },
 };
 
@@ -72,6 +72,9 @@ export const gradeU = { uExpose: { value: 1 } };
   vec2 spread(int i, float phi){ float r = sqrt(fract(.5 + float(i) * .5698403)), t = 6.2831853 * float(i) * .7548777 + phi; return vec2(cos(t), sin(t)) * r; }
   float getShadow(sampler2D shadowMap, vec2 size, float intensity, float bias, float radius, vec4 sc){
     sc.xyz /= sc.w; sc.z += bias;
+    // How the lit surface itself slopes away from the sun. Every tap is compared with the surface at that tap, not with this one
+    // point of it: a face the sun only grazes used to find itself in its own way, as a fringe of dots.
+    vec3 gx = dFdx(sc.xyz), gy = dFdy(sc.xyz); float gd = gx.x * gy.y - gx.y * gy.x; vec2 slope = abs(gd) > 1e-14 ? vec2(gy.y * gx.z - gx.y * gy.z, gx.x * gy.z - gy.x * gx.z) / gd : vec2(0.); slope *= min(1., 3. / max(length(slope), 1e-4));
     if (sc.x < 0. || sc.x > 1. || sc.y < 0. || sc.y > 1. || sc.z > 1.) return 1.;
     { vec2 rim = min(sc.xy, 1. - sc.xy); intensity *= smoothstep(0., .03, min(rim.x, rim.y)); } // the map ends out on the floor: shadows thin out there and never stop at a line
     float scale = size.x / 2048., w = radius * 1.15 * scale, sum = 0.;
@@ -81,13 +84,14 @@ export const gradeU = { uExpose: { value: 1 } };
     vec2 px = 1. / size; int taps = int(uShK.x);
     float phi = uShK.y > .5 ? ign(gl_FragCoord.xy) * 6.2831853 : .6; bool edge = false;
     if (uShK.y > .5) {
-      float bl = 0., bn = 0.; for (int i = 0; i < 8; i++) { float d = dot(textureLod(uShDep, sc.xy + spread(i, phi) * px * radius * 8. * scale, 0.).rg, vec2(.99609375, .00389099)); if (d < sc.z - .0008) { bl += d; bn += 1.; } }
-      if (bn < .5) return mix(1., textureLod(uShMap, sc.xyz, 0.), intensity); // the search missed what is there now and then, which left bright holes in a shadow
-      w = clamp((sc.z - bl / bn) * 150., 1.25, 6.) * radius * scale; edge = bn < 7.5;
+      float bl = 0., bn = 0.; for (int i = 0; i < 8; i++) { vec2 o = spread(i, phi) * px * radius * 8. * scale; float d = dot(textureLod(uShDep, sc.xy + o, 0.).rg, vec2(.99609375, .00389099)); if (d < sc.z + dot(o, slope) - .0008) { bl += d; bn += 1.; } }
+      // The search misses what is there now and then. Those pixels get the narrow filter their neighbours have: with one hard tap they stood out as a stipple.
+      if (bn < .5) { float s = 0.; for (int i = 0; i < 3; i++) { float a = float(i) * 2.0943951 + phi; vec2 o = vec2(cos(a), sin(a)) * px * 1.5 * radius * scale * .8; s += textureLod(uShMap, vec3(sc.xy + o, sc.z + dot(o, slope)), 0.); } if (s > 2.99) return 1.; bl = sc.z; bn = 1.; }
+      w = clamp((sc.z - bl / bn) * 150., 1.5, 6.) * radius * scale; edge = bn < 7.5;
     }
     // A ring first: if all of it agrees, and the search saw no edge either, the pixel is fully lit or fully shaded.
-    px *= w; int n = 6; for (int i = 0; i < 6; i++) { float a = float(i) * 1.0471976 + phi; sum += textureLod(uShMap, vec3(sc.xy + vec2(cos(a), sin(a)) * px, sc.z), 0.); }
-    if (edge || (sum > .01 && sum < 5.99)) { sum *= .5; for (int i = 0; i < 24; i++) { if (i >= taps) break; sum += textureLod(uShMap, vec3(sc.xy + spread(i, phi) * px, sc.z), 0.); } n = taps + 3; }
+    px *= w; int n = 6; for (int i = 0; i < 6; i++) { float a = float(i) * 1.0471976 + phi; vec2 o = vec2(cos(a), sin(a)) * px; sum += textureLod(uShMap, vec3(sc.xy + o, sc.z + dot(o, slope)), 0.); }
+    if (edge || (sum > .01 && sum < 5.99)) { sum *= .5; for (int i = 0; i < 24; i++) { if (i >= taps) break; vec2 o = spread(i, phi) * px; sum += textureLod(uShMap, vec3(sc.xy + o, sc.z + dot(o, slope)), 0.); } n = taps + 3; }
     return mix(1., sum / float(n), intensity);
   }
   ${c.slice(end)}`;
@@ -112,7 +116,7 @@ const VERT = `
 const PARS = /* glsl */ `
 #define ON_TABLE
 ${VARY}
-uniform sampler2D tA, tB; uniform vec4 uRect; uniform vec3 uBulb[3]; uniform float uAO, uBounce, uTime; uniform vec3 uHaze; uniform vec4 uHazeK; uniform vec4 uTorch; uniform vec3 uFlash; uniform vec3 uWarm, uSpL, uSpR, uCovC; uniform vec2 uCovK; uniform float uTL, uFair, uWetK, uNite;
+uniform sampler2D tA, tB; uniform vec4 uRect; uniform vec3 uBulb[3]; uniform float uAO, uBounce, uTime; uniform vec3 uHaze; uniform vec4 uHazeK; uniform vec4 uTorch; uniform vec3 uFlash; uniform vec3 uWarm, uSpL, uSpR, uCovC; uniform vec2 uCovK; uniform float uTL, uFair, uWetK, uNite, uCream, uPale;
 float gAO; ${FOLD}
 // A step that is never narrower than a pixel, so painted edges and paint chips do not crawl.
 float sStep(float a, float b, float x){ float w = fwidth(x) * .75; return smoothstep(a - w, b + w, x); }`;
@@ -131,7 +135,7 @@ const LIGHT = /* glsl */ `
   ao = mix(1., ao, onIt * uAO); gAO = ao;
   vec3 alb = material.diffuseColor;
   // After dark the sky is deep blue; cream paint and prints keep about half of their own warmth under it.
-  if (uFair * uNite > 0.) { vec3 ir = reflectedLight.indirectDiffuse / max(alb, vec3(.02)); reflectedLight.indirectDiffuse = alb * mix(ir, vec3(1.14, .98, .74) * dot(ir, vec3(.3, .5, .2)), uFair * uNite * .7); }
+  if (uFair * uNite > 0.) { vec3 ir = reflectedLight.indirectDiffuse / max(alb, vec3(.02)); reflectedLight.indirectDiffuse = alb * mix(ir, vec3(1.14, .98, .74) * dot(ir, vec3(.3, .5, .2)), uFair * uNite * .7) * (1. + .4 * uFair * uNite); }
   // Occluded light picks up the colour of the surface instead of going grey.
   vec3 aoC = max(vec3(ao), ((ao * (2.0404 * alb - .3324) + (-4.7951 * alb + .6417)) * ao + (2.7552 * alb + .6903)) * ao);
   // By day the sky is a weak second to the sun on the table, so what stands on it throws a shadow you can read.
@@ -156,20 +160,23 @@ const LIGHT = /* glsl */ `
   if (uTorch.w > 0.) { float t = exp(-dot(vWP.xz - uTorch.xz, vWP.xz - uTorch.xz) * uTorch.y) * uTorch.w; float tl = saturate(dot(wn, vec3(.74, .62, -.26)) * 1.05) * .8 + .07; reflectedLight.indirectDiffuse += alb * vec3(1., .93, .78) * t * tl * 2.7; }
   reflectedLight.indirectDiffuse += alb * mix(uFlash, vec3(1.1, .97, .78) * dot(uFlash, vec3(.36, .4, .24)), uFair) * (.55 + .45 * wn.y);
 }`;
+// Under pink or lilac light cream paint keeps its own hue: only its brightness follows the light. How much is up to the setting (`cream` in its light).
+const CREAM = /* glsl */ `
+if (uPale * uCream > 0.) { float hi = max(diffuseColor.r, .001), k = smoothstep(.52, .74, min(diffuseColor.g, diffuseColor.b * 1.12) / hi) * smoothstep(.34, .6, hi) * step(hi * .8, diffuseColor.r), l = dot(gl_FragColor.rgb, vec3(.2126, .7152, .0722)); gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(1.13, .975, .78) * l * 1.02, k * uPale * uCream * (1. - smoothstep(.9, 1.6, l))); }`;
 const HAZE = /* glsl */ `
 { float d = length(vViewPosition), h = smoothstep(uHazeK.x, uHazeK.y, d) * uHazeK.w; gl_FragColor.rgb = mix(gl_FragColor.rgb, uHaze, h); }`;
 
 const flat = (r, g) => { const t = new THREE.DataTexture(new Uint8Array([r, g, 255, 255]), 1, 1); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.needsUpdate = true; return t; }, WHITE = flat(255, 255), LEVEL = flat(128, 128), hash = (s) => { let h = 5381; for (let i = 0; i < s.length; i++) h = ((h * 33) ^ s.charCodeAt(i)) >>> 0; return h.toString(36); };
 // Turn a standard/physical material into one that uses the shared lighting. Materials whose code is the
 // same share one program, whatever their textures and colours: put anything that varies in `uniforms`.
-export function lit(m, { glow, extraPars = '', extraColor = '', extraVert = '', vertPars = '', extraEnd = '', extraLight = '', uniforms = {}, key = '', translucent = 0, fair = 0 } = {}) {
-  m.fog = false; m.userData.uniforms = uniforms; const code = hash(extraPars + extraColor + extraVert + vertPars + extraEnd + extraLight), tl = { value: translucent }, fr = { value: fair };
+export function lit(m, { glow, extraPars = '', extraColor = '', extraVert = '', vertPars = '', extraEnd = '', extraLight = '', uniforms = {}, key = '', translucent = 0, fair = 0, cream = fair > 0 ? 1 : 0 } = {}) {
+  m.fog = false; m.userData.uniforms = uniforms; const code = hash(extraPars + extraColor + extraVert + vertPars + extraEnd + extraLight), tl = { value: translucent }, fr = { value: fair }, pl = { value: cream };
   // A plain material gets blank textures, so it can use the same program as a textured one.
   if (code === EMPTY) { m.map ||= WHITE; m.normalMap ||= LEVEL; m.roughnessMap ||= WHITE; }
   const base = m.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, U, { uTL: tl, uFair: fr }, uniforms); m.userData.shader = s;
+    Object.assign(s.uniforms, U, { uTL: tl, uFair: fr, uPale: pl }, uniforms); m.userData.shader = s;
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${VARY}\n${vertPars}`).replace('#include <project_vertex>', `${extraVert}\n#include <project_vertex>\n${VERT}`);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${PARS}\n${extraPars}`).replace('#include <color_fragment>', `#include <color_fragment>\n${extraColor}`).replace('#include <aomap_fragment>', LIGHT + extraLight).replace('#include <tonemapping_fragment>', `${extraEnd}\n${HAZE}\n${END}`);
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${PARS}\n${extraPars}`).replace('#include <color_fragment>', `#include <color_fragment>\n${extraColor}`).replace('#include <aomap_fragment>', LIGHT + extraLight).replace('#include <tonemapping_fragment>', `${extraEnd}\n${CREAM}\n${HAZE}\n${END}`);
   };
   m.customProgramCacheKey = () => `sendy${code === EMPTY && m.onBeforeCompile === base ? '' : key}${code}`; return m;
 }

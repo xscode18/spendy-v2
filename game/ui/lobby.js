@@ -44,7 +44,7 @@ export function createLobby(ctx) {
     // Whoever is below the edge is counted, so nobody seems to have gone missing.
     const peek = (again) => {
       const row = list.scrollWidth > list.clientWidth + 4, end = row ? list.scrollLeft + list.clientWidth : list.scrollTop + list.clientHeight, n = [...list.children].filter((c) => (row ? c.offsetLeft + c.offsetWidth * 0.6 : c.offsetTop + c.offsetHeight * 0.8) > end).length;
-      list.classList.toggle('more', !row && n > 0); list.classList.toggle('side', row && n > 0); list.classList.toggle('past', !row && list.scrollTop > 8); const same = rest.hidden === !n; rest.textContent = n ? `+${n} more` : ''; rest.hidden = !n; if (row && !same && again !== true) peek(true);
+      list.classList.toggle('more', !row && n > 0); list.classList.toggle('side', row && n > 0); list.classList.toggle('from', row && list.scrollLeft > 6); list.classList.toggle('past', !row && list.scrollTop > 8); const same = rest.hidden === !n; rest.textContent = n ? `+${n} more` : ''; rest.hidden = !n; if (row && !same && again !== true) peek(true);
     };
     list.addEventListener('scroll', peek, { passive: true });
     const draw = (added) => {

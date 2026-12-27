@@ -17,7 +17,7 @@ Read `docs/ART_BIBLE.md`, `docs/DECISIONS.md` and the research notes for your ar
 Never edit `game/board.js`, `tests/rules.test.js`, `tests/driver.js`, `tests/golden.mjs` or `tests/fixtures`. All 104 rules tests must pass at the end. No git commits: the lead commits.
 
 ## Settings: `prefs`, saved as `sendy_prefs`
-`{ sound: true, shake: true, shakeSet: false, music: 0.6, fx: 0.9, haptics: 0.8, theme: 'pool', tier: undefined | 'low'|'medium'|'high'|'ultra', die: 'classic', dares: [], rules: [], seen: false }`. Missing keys take these defaults. `sound: false` mutes everything (it existed before). `shake: false` means less motion. Without a choice of ours (`shakeSet`) the phone's Reduce Motion decides, and then `shake` is not saved. UI changes a key on the object, then calls `on.prefs(key)`.
+`{ sound: true, shake: true, shakeSet: false, music: 0.6, fx: 0.9, haptics: 0.8, tilt: false, theme: 'pool', tier: undefined | 'low'|'medium'|'high'|'ultra', die: 'classic', dares: [], rules: [], seen: false }`. Missing keys take these defaults. `sound: false` mutes everything (it existed before). `shake: false` means less motion. `tilt` only matters on iPhones, which ask before they send any (`features/tilt.js`). Without a choice of ours (`shakeSet`) the phone's Reduce Motion decides, and then `shake` is not saved. UI changes a key on the object, then calls `on.prefs(key)`.
 
 Two tabs: every write goes through `features/tabs.js` (settings, the running game) or re-reads first (`badges.js`, `saveStyle`). Never write a whole in-memory copy with `write()`. The saved game is the one played last; each tab also keeps its own in `sessionStorage`, and a tab with an old copy of the same game catches up instead of saving it.
 
@@ -31,7 +31,7 @@ Two tabs: every write goes through `features/tabs.js` (settings, the running gam
 - `ui.finish(winner, order, { awards, canReplay })`: `awards` is `[{ id, title, note, player, value }]`, shown on a podium. Buttons: Rematch, Share, Replay, Change players.
 - `ui.cinema(on)`: hides every control for replay and shows a small "tap to skip" hint.
 - `ui.photo({ onShot, onClose })`: photo mode overlay. `ui.closePhoto()`.
-- `ui.unlock({ title, note })`: small achievement banner, just under the top bar during play. On the win screen it hangs as one more plate in the awards row instead.
+- `ui.unlock({ title, note })`: small achievement banner, just above the turn tape during play (`--tape`, set in `ui.js`), so it never covers the name; it makes way when the die is thrown. On the win screen it hangs as one more plate in the awards row instead.
 - `ui.targets(players, pick)`: the grid of people to swap with; scrolls past two and a half rows.
 - `ui.menu(S, prefs, focus, { badges })`: `badges` is `[{ id, title, note, got }]`, listed under How it works. `ui.say(text)` speaks through the screen-reader line; rolls, jumps and swaps use it.
 - `ui.lobby(S, saved, prefs)`: `prefs` is new, needed for theme and settings.
@@ -45,15 +45,17 @@ The main button sits at the same height on every card: the row below it (`.s-lin
 
 ## Small things that are easy to break
 - `world.lead(id, to)` opens the camera up for Back 5. Call it before the card leaves, then `world.slideBack(id, to)`, which puts the framing back.
+- `world.cheers('water')` is the clink of a water round: clear splashes, and the cups end full. Without an argument it is Social.
+- Labels (`label` in `world.js`) share one shader. `material.userData.tail.value` slides the pointed part of a plate.
 - Big additive sprites (`fx.emit` with size 3 or more) cover the whole picture on Low, which has no bloom pass. Use under 3 for a glint.
-- `trim(body, pane)` in `game/ui/dom.js` spaces the rows of a scrolling page so the bottom edge never cuts a field or a picture. It runs when a menu page opens.
+- `trim(body, pane)` in `game/ui/dom.js` spaces the rows of a scrolling page so the bottom edge falls just under a whole row, heading or paragraph. It runs when a menu page opens. `.s-below` is the brass mark that shows while there is more.
 - `--k-wood` to `--k-wood6` are six painted edges. Things that sit side by side must not share one. Rebuild with `python3 game/ui/build-skins.py`.
 
 ## Audio: `sound`, `sfx`, `buzz`
 `sound.set({ on, music, fx, haptics })` · `sound.unlock()` · `sound.pause(bool)` · `sound.music({ theme, tension: 0..1, scene: 'lobby'|'play'|'card'|'win'|'suspense' })` · `sound.beat` = 0..1 pulse of the kick, for the speaker prop. `buzz(name)` with names from `PATTERNS`; uses `window.Capacitor?.Plugins?.Haptics` when present. Every existing `sfx.*` name keeps working and keeps its arguments.
 
 ## Theme module
-`createX(scene, { quality })` returns `{ group, bulbs: Vector3[] (string lights, max 80), light (see POOL_LIGHT in sky.js), felt, envFloor, bounce, motes, ready, step(dt, time, sky, bulbK), dispose?, weather?, music? }`. Table top is y = 0, ground is y = -5, table is 9.8 wide (x) and z from -15 to 8.8. 1 unit is about 15 cm. The camera sits at +z looking to -z: from above in play (about 44 degrees down, so the ground right around the table fills the screen edges), and nearly level in the lobby and win shots (so the backdrop past z = -20 matters). Nothing may stand between camera and board: keep x within ±5.5 clear above y = 0 for z > -14, and hang nothing above y = 8 in front of z = -16. Budget per theme: 45 draw calls, 90,000 triangles, 45 MB of textures, 2.5 MB download.
+`createX(scene, { quality })` returns `{ group, bulbs: Vector3[] (string lights, max 80), light (see POOL_LIGHT in sky.js), felt, envFloor, bounce, motes, ready, step(dt, time, sky, bulbK), dispose?, weather?, music?, skyline?, shells? }`. `skyline: [y, z]` is the top edge of what stands along the horizon: fireworks fade out above it. `shells` is how deep they burst (default -47; a setting with tall trees puts them in front). Table top is y = 0, ground is y = -5, table is 9.8 wide (x) and z from -15 to 8.8. 1 unit is about 15 cm. The camera sits at +z looking to -z: from above in play (about 44 degrees down, so the ground right around the table fills the screen edges), and nearly level in the lobby and win shots (so the backdrop past z = -20 matters). Nothing may stand between camera and board: keep x within ±5.5 clear above y = 0 for z > -14, and hang nothing above y = 8 in front of z = -16. Budget per theme: 45 draw calls, 90,000 triangles, 45 MB of textures, 2.5 MB download.
 
 ## Cheap by design (engine)
 - What a cup wears is built in `features/styles.js` as `[shape, look]` parts and drawn by `world/batch.js`. A new hat needs a `LOOK`, uses `few()` for its number of sides, and no material of its own.

@@ -2,12 +2,18 @@
 import * as THREE from 'three';
 import { COLS } from '../board.js';
 
+// How far every ground runs on towards the camera and past it. With a tall panel on a short screen (lobby, 375x667) the camera backs off to z = 62,
+// and at the foot of the picture it used to see over the edge.
+export const FRONT = 80;
 export const PX = 1.2, PZ = 1.25, RISE = 0.45, TH = 0.15, SHELF_Y = 3.6, SHELF_Z = -9.05, FLOOR_Y = -5, STAIR_W = 6.5;
 export const TRAY = { x0: -2.72, x1: 2.72, z0: 1.3, z1: 4.75, y: 0.06 };
 export const TABLE = { x: 4.9, z0: -15, z1: 8.8 };
 export const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 export const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 export const lerp = (a, b, k) => a + (b - a) * k;
+// How far something `half` wide, with its middle at x, has to move to stay inside the picture. Everything from -1 to 1 across the
+// picture, with a little air at the edge. It never moves by more than 0.8 of `half`, so a plate does not leave its cup.
+export const pull = (x, half, edge = 0.975) => { const over = Math.abs(x) + half - edge; return over > 0 ? -Math.sign(x) * Math.min(over, half * 0.8) : 0; };
 export const smooth = (a, b, v) => { const k = clamp((v - a) / (b - a)); return k * k * (3 - 2 * k); };
 export const rand = (a, b) => a + Math.random() * (b - a);
 export const deg = Math.PI / 180;

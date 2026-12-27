@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import * as T from '../textures.js';
 import { WIN } from '../board.js';
 import { throwDie, dieTurn, DIE_HALF } from '../physics.js';
-import { V, clamp, lerp, ease, rand, tilePos, groundAt, PX, TRAY, SHELF_Y, SHELF_Z } from './common.js';
+import { V, clamp, lerp, pull, ease, rand, tilePos, groundAt, PX, TRAY, SHELF_Y, SHELF_Z } from './common.js';
 import { cupGeo, cupShade, cupMaterial, createLiquid, liqY, liqR, CUP_H } from './cups.js';
 import { createBatch } from './batch.js';
 import { createCan } from './fx.js';
@@ -29,7 +29,7 @@ export function createCups(ctx) {
   // Writes the resting place into `out` and returns the resting size.
   function home(c, out) {
     if (c.stand) { if (c.sat !== null) seats.leave(c); out.copy(c.stand); return c.cheer || 2.55; }
-    let i = 0, n = 0; if (lobbyOn) { for (const o of cups.values()) { if (o === c) i = n; n++; } const per = n <= 6 ? n : Math.ceil(n / 2), r = Math.floor(i / per), row = Math.min(per, n - r * per), d = Math.min(0.95, 5.4 / per); out.set(((i % per) - (row - 1) / 2) * d, 0, 8.4 - r * 0.74); return n <= 6 ? 1.17 : 0.88; }
+    let i = 0, n = 0; if (lobbyOn) { for (const o of cups.values()) { if (o === c) i = n; n++; } const per = n <= 6 ? n : Math.ceil(n / 2), r = Math.floor(i / per), row = Math.min(per, n - r * per), d = Math.min(0.95, 5.4 / per); out.set(((i % per) - (row - 1) / 2) * d, 0, 8.46 - r * 0.74); return n <= 6 ? 1.17 : 0.88; }
     return seats.home(c, out);
   }
   const goal = (c) => { const v = V(), s = home(c, v); return [v, s]; };
@@ -125,12 +125,12 @@ export function createCups(ctx) {
 
   /* the shotgun: before the card the can drops in and bursts; after it, it empties into the cup */
   function shotgun(id) {
-    const c = cups.get(id); if (!c) return; c.shiver = 0.27; c.hops = 0; c.sv = -4;
-    can.start(c, () => { sfx.can(); buzz('can'); clock.hold?.(80); cam.shake(0.75); cam.kick(0, 0, -0.25); c.sv = -11; c.wvz -= 3.2; c.lvx -= 1.6; stairs.press(c.tile, -4, 4); p0.copy(c.root.position).y += 0.75; fx.splash(p0, 12, 0.7, 0.4); nudge(c, 2, 2.4); const a = c.level; clock.tween(0.16, (k) => { c.level = c.want = Math.min(a, lerp(a, 0.42, k)); }, ease.out); }); // the blast knocks most of the drink out, so there is room for what is in the can
+    const c = cups.get(id); if (!c) return; c.shiver = 0.24; c.hops = 0; c.sv = -4;
+    can.start(c, () => { sfx.can(); buzz('can'); clock.hold?.(70); cam.shake(0.75); cam.kick(0, 0, -0.25); c.sv = -11; c.wvz -= 3.2; c.lvx -= 1.6; stairs.press(c.tile, -4, 4); p0.copy(c.root.position).y += 0.75; fx.splash(p0, 12, 0.7, 0.4); nudge(c, 2, 2.4); const a = c.level; clock.tween(0.16, (k) => { c.level = c.want = Math.min(a, lerp(a, 0.42, k)); }, ease.out); }); ctx.lean = can.side; cam.look('close', id, 0.13); // the blast knocks most of the drink out, so there is room for what is in the can
   }
   async function shotgunDrink(c, amount) {
     const y0 = c.root.position.y, a = Math.min(c.want, 0.45), b = 1; c.busy = true; c.hops = 0; cam.look('close', c.id, 0.3); cam.push(0.06); can.pour(); c.sv = -5; await hold([c], 0.2);
-    for (let i = 0; i < 4; i++) { sfx.gulp(i); buzz('tap'); c.sv += 4; const k0 = can.crush; await clock.tween(0.16, (k) => { c.seen = frame; const s = sin(k * PI); c.root.position.y = y0 + s * 0.09; c.pivot.rotation.z = calm ? 0 : sin(k * 2 * PI) * 0.06; can.crush = lerp(k0, (i + 1) * 0.17, ease.out(k)); c.level = c.want = lerp(a, b, ease.out2((i + k) / 4)); }); }
+    for (let i = 0; i < 4; i++) { sfx.gulp(i); buzz('tap'); c.sv += 4; const k0 = can.crush; await clock.tween(0.16, (k) => { c.seen = frame; const s = sin(k * PI); c.root.position.y = y0 + s * 0.09; c.pivot.rotation.z = calm ? 0 : sin(k * 2 * PI) * 0.06; can.crush = Math.max(k0, lerp(k0, 0.12 + (i + 1) * 0.14, ease.out(k))); c.level = c.want = lerp(a, b, ease.out2((i + k) / 4)); }); }
     sfx.crush?.(); await clock.tween(0.1, (k) => { c.seen = frame; can.crush = lerp(0.68, 1, k); }, ease.in2); clock.hold?.(40); p0.copy(c.root.position).y += 1.4; fx.splash(p0, 6, 0.6, 0.8); can.toss(); slam(c, 11, amount); c.level = c.want = 0.97; c.mood = 0.06; c.moodT = 0.9;
   }
 
@@ -172,26 +172,28 @@ export function createCups(ctx) {
     for (const { c } of set) { settle(c); land(c, 8.5, 10); } clock.hold?.(50); cam.shake(0.35); sfx.land(); buzz('swap'); const up = A.tile > B.tile ? A : B, dn = up === A ? B : A, side = Math.sign(dn.root.position.x - up.root.position.x) || 1; up.wvz -= side * 3; up.mood = 0.07; up.moodT = 1.2; dn.turnT = 0.7 * side; dn.mood = -0.09; dn.moodT = 1.2; dn.droop = 0.8; await clock.wait(0.17);
   }
 
-  // Everyone flies in, leans back, clinks in the middle, and goes home wet.
-  async function gather() {
+  // Everyone flies in, leans back, clinks in the middle, and goes home wet. `water`: the water round, which ends with full cups.
+  async function gather(water = false) {
+    const wet = water ? fx.water : fx.drink, froth = water ? 0 : 0.45;
     const all = [...cups.values()], n = all.length; if (!n) return; const mid = all.reduce((s, c) => s.add(c.root.position), V()).divideScalar(n), from = all.map((c) => c.root.position.clone()), size = n > 8 ? 0.95 : 1.3, LEAN = calm ? 0 : 0.36, HIT = calm ? 0 : 0.24, FAT = 1 / Math.sqrt(1 - HIT), ring = n < 2 ? 0 : (0.307 * size) / sin(PI / n), rad = n < 2 ? 0 : ring + 0.83 * size * sin(LEAN), // leaning in, every lip touches the next: one tight ring
       PRESS = n < 2 ? 0 : ring * (FAT * 0.97 - 1) - 0.83 * size * sin(LEAN) * HIT; // squashed, a cup is wider but its lip hangs lower and further out: this keeps them pressed together
      mid.y = Math.max(...from.map((p) => p.y)) + 1.2; mid.x *= 0.35; mid.z += 0.8; ctx.toast.copy(mid); ctx.toastR = rad + 0.35 * size; cam.look('toast', null, 0.22); cam.push(0.05);
     // Keep left-hand cups on the left, so nobody flies through anybody.
-    const seat = all.map((c, i) => i).sort((a, b) => Math.atan2(from[a].z - mid.z, from[a].x - mid.x) - Math.atan2(from[b].z - mid.z, from[b].x - mid.x)), ang = []; seat.forEach((who, i) => { ang[who] = -PI + ((i + 0.5) / n) * 2 * PI; });
+    const seat = all.map((c, i) => i).sort((a, b) => Math.atan2(from[a].z - mid.z, from[a].x - mid.x) - Math.atan2(from[b].z - mid.z, from[b].x - mid.x)), ang = []; seat.forEach((who, i) => { ang[who] = -PI + ((i + 0.5) / n) * 2 * PI; }); if (n === 2) { const l = from[0].x <= from[1].x ? 0 : 1; ang[l] = PI; ang[1 - l] = 0; } // two stand side by side, so the clink is not hidden behind the front one
     const spot = all.map((_, i) => V(mid.x + Math.cos(ang[i]) * rad, mid.y, mid.z + sin(ang[i]) * rad)), s0 = all.map((c) => c.root.scale.x); for (const c of all) { c.busy = c.hush = true; c.hops = 0; c.dest = c.tile; c.sv = -5; } await hold(all, 0.1); all.forEach((c) => { stairs.press(c.tile, 1.5); if (n < 9) fx.dustRing(c.root.position, 4, 0.8, 0.8); });
     const pose = (k, lean, out, up = arc(k) * 0.5) => all.forEach((c, i) => { c.seen = frame; const pos = c.root.position; pos.lerpVectors(from[i], spot[i], k); pos.x += Math.cos(ang[i]) * out; pos.z += sin(ang[i]) * out; pos.y += up; c.root.scale.setScalar(lerp(s0[i], size, k)); if (!calm) { c.pivot.rotation.z = Math.cos(ang[i]) * lean; c.pivot.rotation.x = -sin(ang[i]) * lean; } });
-    await clock.tween(0.26, (k) => pose(k, -0.2 * k, 0.16 * k), ease.out); await clock.tween(0.09, (k) => pose(1, lerp(-0.2, LEAN, k), 0.16 * (1 - k)), ease.in2); sfx.cheers(); buzz('cheers'); cam.shake(0.22); fx.party(2.4);
+    await clock.tween(0.26, (k) => pose(k, -0.2 * k, 0.16 * k), ease.out); await clock.tween(0.09, (k) => pose(1, lerp(-0.2, LEAN, k), 0.16 * (1 - k)), ease.in2); sfx.cheers(); buzz('cheers'); cam.shake(0.22); if (!water) fx.party(2.4);
     // The hit, all in one frame: lips pressed together, every cup squashed fat, hot flecks where each pair of lips meets, and the
-    // beer already leaving those same spots. Then the picture is held, so you see where the splash came from.
-    cam.kick(0, -0.13, -0.08); sfx.splash(); p0.copy(mid).y += CUP_H * size * 0.98; for (let i = 0; i < n && n > 1; i++) { const w = -PI + (i / n) * 2 * PI, d = n === 2 ? 0 : ring * Math.cos(PI / n); p2.set(mid.x + Math.cos(w) * d, p0.y, mid.z + sin(w) * d); if (n < 9 && !calm) fx.emit(p2, p1.set(0, 0, 0), GOLD, 2.9, 0.12, 0, 1, 1.1); // a glint the size of a thumb at each touch: anything wider washes out the letters, and on Low the whole picture
-      for (let j = 0; j < (n < 9 ? 5 : 1); j++) { const s = fx.emit(p2, p1.set(rand(-1.4, 1.4), rand(1.2, 2.8), rand(-1.4, 1.4)), GOLD, rand(0.35, 0.55), rand(0.18, 0.3), 6, 1.5, 2.2); s.len = 0.05; } if (n < 9) for (let j = 0; j < 5; j++) fx.bead(p2, p1.set(rand(-0.8, 0.8), rand(1.8, 3.8), rand(-0.8, 0.8)), rand(0.035, 0.07), fx.drink, 0, 13); if (n === 2) break; }
-    all.forEach((c, i) => { if (n > 6) return; const x = -Math.cos(ang[i]), z = -sin(ang[i]); p1.set(mid.x - x * (ring + 0.1), p0.y, mid.z - z * (ring + 0.1)); fx.lash(p1, p2.set(x * 0.7, 4.6, z * 0.7), fx.drink, 0.07); });
-    fx.splash(p0, 18, 0.95, 0.45); for (let i = 0; i < 26 * quality.fx; i++) { const w = rand(0, 6.28), r = rand(0.1, 1.1); fx.bead(p1.copy(p0).add(p2.set(Math.cos(w) * ring * 0.4, 0, sin(w) * ring * 0.4)), p2.set(Math.cos(w) * r, rand(3.2, 6), sin(w) * r), rand(0.03, 0.075), fx.drink, 0, 13); } const press = () => { pose(1, LEAN, PRESS); for (const c of all) { c.sq = -HIT; c.sv = c.lx = c.lz = c.wx = c.wz = c.lvx = c.lvz = c.wvx = c.wvz = 0; } }; press(); clock.hold?.(50); await clock.tween(0.05, press);
+    // drink already leaving those same spots. Then the picture is held, so you see where the splash came from.
+    // Leaning and squashed, the lips are well below where they would be on a cup standing straight, and a little further out.
+    cam.kick(0, -0.13, -0.08); sfx.splash(); p0.copy(mid).y += 0.82 * size * (1 - HIT) * Math.cos(LEAN) + 0.03; for (let i = 0; i < n && n > 1; i++) { const w = -PI + (i / n) * 2 * PI, d = n === 2 ? 0 : ring * FAT * 0.97 * Math.cos(PI / n); p2.set(mid.x + Math.cos(w) * d, p0.y, mid.z + sin(w) * d); if (n < 9 && !calm) fx.emit(p2, p1.set(0, 0, 0), GOLD, 2.9, 0.12, 0, 1, 1.1); // a glint the size of a thumb at each touch: anything wider washes out the letters, and on Low the whole picture
+      for (let j = 0; j < (n < 9 ? 5 : 1); j++) { const s = fx.emit(p2, p1.set(rand(-1.4, 1.4), rand(1.2, 2.8), rand(-1.4, 1.4)), GOLD, rand(0.35, 0.55), rand(0.18, 0.3), 6, 1.5, 2.2); s.len = 0.05; } if (n < 9) for (let j = 0; j < 5; j++) fx.bead(p2, p1.set(rand(-0.8, 0.8), rand(1.8, 3.8), rand(-0.8, 0.8)), rand(0.035, 0.07), wet, 0, 13); if (n === 2) break; }
+    for (let i = 0; i < 5; i++) { const w = i * 1.257 + 0.5, x = Math.cos(w), z = sin(w), r = Math.min(0.3, ring * 0.3); p1.set(mid.x + x * r, p0.y - 0.1, mid.z + z * r); fx.lash(p1, p2.set(x * rand(1, 1.8), rand(5.2, 6.6), z * rand(1, 1.8)).multiplyScalar(n > 8 ? 1.25 : 1), wet, rand(0.1, 0.14) * (n > 8 ? 1.7 : 1)); } // one crown of drink out of the middle
+    fx.splash(p0, 24, 1.3, froth, !!water); for (let i = 0; i < 26 * quality.fx; i++) { const w = rand(0, 6.28), r = rand(0.1, 1.1); fx.bead(p1.copy(p0).add(p2.set(Math.cos(w) * ring * 0.4, 0, sin(w) * ring * 0.4)), p2.set(Math.cos(w) * r * 1.3, rand(3.6, 7), sin(w) * r * 1.3), rand(0.04, 0.1), wet, 0, 13); } const press = () => { pose(1, LEAN, PRESS); for (const c of all) { c.sq = -HIT; c.sv = c.lx = c.lz = c.wx = c.wz = c.lvx = c.lvz = c.wvx = c.wvz = 0; } }; press(); clock.hold?.(75); await clock.tween(0.05, press);
     // Then it lets go.
-    all.forEach((c) => { c.sv = 9; c.svx += rand(-3, 3); c.svz += rand(-3, 3); p1.copy(c.root.position).y += CUP_H * size; if (n < 9) fx.splash(p1, 5, 0.6, 0.4); });
+    all.forEach((c) => { c.sv = 9; c.svx += rand(-3, 3); c.svz += rand(-3, 3); p1.copy(c.root.position).y += CUP_H * size; if (n < 9) fx.splash(p1, 5, 0.6, froth, !!water); });
     await clock.tween(0.15, (k) => pose(1, lerp(LEAN, -0.16, ease.out(k)), lerp(PRESS, 0.24, ease.out(k)))); all.forEach((c, i) => { spot[i].copy(c.root.position); s0[i] = c.root.scale.x; }); // they spring apart, leaning back
-    cam.push(0); await clock.tween(0.24, (k) => all.forEach((c, i) => { c.seen = frame; const s = home(c, goalP), pos = c.root.position; pos.lerpVectors(spot[i], goalP, k); pos.y = lerp(spot[i].y, goalP.y, k * k) + arc(k) * 0.3; c.root.scale.setScalar(lerp(s0[i], s, k)); if (!calm) c.pivot.rotation.set(-sin(ang[i]) * -0.16 * (1 - k), 0, Math.cos(ang[i]) * -0.16 * (1 - k)); }), (k) => k); all.forEach((c) => { settle(c); land(c, 7.5, n > 8 ? 2 : 5); c.level = c.want = Math.max(0.15, c.want - 0.12); }); sfx.land();
+    cam.push(0); await clock.tween(0.24, (k) => all.forEach((c, i) => { c.seen = frame; const s = home(c, goalP), pos = c.root.position; pos.lerpVectors(spot[i], goalP, k); pos.y = lerp(spot[i].y, goalP.y, k * k) + arc(k) * 0.3; c.root.scale.setScalar(lerp(s0[i], s, k)); if (!calm) c.pivot.rotation.set(-sin(ang[i]) * -0.16 * (1 - k), 0, Math.cos(ang[i]) * -0.16 * (1 - k)); }), (k) => k); all.forEach((c) => { settle(c); land(c, 7.5, n > 8 ? 2 : 5); c.level = c.want = water ? 1 : Math.max(0.15, c.want - 0.12); }); sfx.land();
   }
   // The runners-up, and anyone standing so high on the steps that the result panel would cut them in half, hop up onto
   // the letters to cheer. The second and the third stand a little taller than the rest. They go one after another, every other one higher, so nobody
@@ -202,7 +204,7 @@ export function createCups(ctx) {
   }
   // For a picture that will be kept: everyone has both feet on the ground.
   function ground() { for (const c of cups.values()) if (!c.busy) { c.hops = 0; c.hopT = 0; c.twirl = 0; } }
-  // Water round: a wave runs up the board and everyone gets a splash. Runs under the card, never waits.
+  // Water round: a wave runs up the board and everyone gets a splash. Runs under the card, never waits. When the card is gone they all clink (gather).
   function waterRound() { let i = 0; for (const c of [...cups.values()].sort((a, b) => a.tile - b.tile)) { c.woozy = 0; c.rain = 0.03 + i++ * Math.min(0.09, 0.7 / cups.size); } }
 
   // Too many steps: the cup touches Win, the trophy light stutters and dies, and it slips off the edge.
@@ -225,11 +227,18 @@ export function createCups(ctx) {
   }
 
   /* ----- per frame: springs, looking around, breathing, fidgets ----- */
+  // The springs of one cup, on their own so the browser can turn them into fast code that throws no numbers away.
+  function springs(c, n, hh, tx, ty, tz, br) {
+    for (let i = 0; i < n; i++) {
+      c.sv += (-(c.sq - c.sqT - br - c.mood) * 330 - c.sv * 15) * hh; c.sq = clamp(c.sq + c.sv * hh, -0.36, 0.36); c.lvx += ((tx - c.lx) * 60 - c.lvx * 11) * hh; c.lx += c.lvx * hh; c.lvz += ((tz - c.lz) * 60 - c.lvz * 11) * hh; c.lz += c.lvz * hh; c.tv += ((ty - c.turn) * 46 - c.tv * 9) * hh; c.turn += c.tv * hh;
+      c.wvx += (-c.wx * 90 - c.wvx * 5) * hh; c.wx += c.wvx * hh; c.wvz += (-c.wz * 90 - c.wvz * 5) * hh; c.wz += c.wvz * hh; c.svx += (-c.sx * 169 - c.svx * 3.1) * hh; c.sx = clamp(c.sx + c.svx * hh, -0.42, 0.42); c.svz += (-c.sz * 169 - c.svz * 3.1) * hh; c.sz = clamp(c.sz + c.svz * hh, -0.42, 0.42);
+    }
+  }
   function step(dt, real, time, camera) {
     if (dt > 0) frame++; const target = ctx.watch, h = 1 / 120, n = Math.min(14, Math.ceil(dt / h - 1e-4)), hh = n ? dt / n : 0, live = calm ? 0 : 1, many = cups.size > 8 ? 0.5 : 1; stepGhosts(real); can.step(dt, time, calm);
     let top = 0; if (!lobbyOn) for (const c of cups.values()) top = Math.max(top, c.tile); const hot = !lobbyOn && top >= 28 && top < WIN && !ctx.over ? 1 : 0; if (hot !== stretch) { stretch = hot; fx.tense(hot); cam.tense?.(hot); }
-    tagK += ((cam.shot?.name === 'board' ? 0.53 : cam.shot?.name === 'win' ? 0.7 : 0.78) - tagK) * (1 - Math.exp(-real * 7));
-    { const s = cam.shot?.name === 'board' || cam.shot?.name === 'cup' || cups.size > 8 ? 0.86 : 1; ctx.snug = Math.abs(s - (ctx.snug || s)) < 0.004 ? s : lerp(ctx.snug || s, s, 1 - Math.exp(-real * 6)); } // from above, shorter cups hide less of the row behind
+    tagK += ((cam.shot?.name === 'board' ? 0.53 : cam.shot?.name === 'cup' ? 0.56 : cam.shot?.name === 'win' ? 0.7 : 0.78) - tagK) * (1 - Math.exp(-real * 7));
+    { const s = cam.shot?.name === 'board' ? (cups.size > 8 ? 0.79 : 0.757) : cam.shot?.name === 'cup' || cups.size > 8 ? 0.86 : 1; ctx.snug = Math.abs(s - (ctx.snug || s)) < 0.004 ? s : lerp(ctx.snug || s, s, 1 - Math.exp(-real * 6)); } // from above, shorter cups hide less of the row behind
     ctx.pour = can.on && can.phase === 'pour' ? 1 : 0; ctx.lean = can.on && (can.phase === 'in' || can.phase === 'spray') ? can.side : 0; // the camera makes room for the spray
     if (can.on && can.phase === 'spray' && focus && focus !== can.cup.id) can.toss();
     for (const c of cups.values()) {
@@ -241,7 +250,7 @@ export function createCups(ctx) {
      
       if (c.moodT > 0 && (c.moodT -= dt) <= 0) c.mood = 0; if (c.droop > 0 && (c.droop -= dt) <= 0) c.flop = false; if (c.shiver > 0) c.shiver -= dt; if (c.turnT && c.moodT <= 0) c.turnT = 0; const cur = focus === c.id, proud = leader === c.id, blue = sad === c.id; let tx = 0, tz = 0, ty = c.turnT + c.fan; if (c.stand && ctx.over) ty = Math.atan2(camera.position.x - pos.x, camera.position.z - pos.z) - c.yaw - PI / 4; // on the letters everybody faces the camera
       // Everybody watches the die, then whoever is moving.
-      if (target && target !== c && !c.busy && live) { look.copy(target.root ? target.root.position : target).sub(pos); const l = Math.hypot(look.x, look.z) || 1, f = (target.root ? 0.1 : 0.14) * many; tx += (f * look.z) / l; tz -= (f * look.x) / l; ty += clamp(look.x * 0.07, -0.22, 0.22); }
+      if (target && target !== c && !c.busy && live) { look.copy(target.root ? target.root.position : target).sub(pos); const l = Math.hypot(look.x, look.z) || 1, f = c.stand ? 0 : (target.root ? 0.1 : 0.14) * many; tx += (f * look.z) / l; tz -= (f * look.x) / l; ty += clamp(look.x * 0.07, -0.22, 0.22); }
       if (live) { tz += 0.016 * sin(time * 1.07 + c.phi) + 0.009 * sin(time * 1.82 + 1.7 * c.phi) + 0.05 * c.woozy * sin(time * 2.5 + c.phi); if (hot && c.tile === top && !c.busy) tz += 0.014 * sin(time * 56); if (c.shiver > 0) tz += 0.09 * sin(time * 150); if (proud) tx -= 0.045; }
       if (c.droop > 0) { tx += 0.2; tz += (c.phi > PI ? 1 : -1) * (c.flop ? 0.34 : 0.12); } else if (blue) tx += 0.075; c.sqT = proud ? 0.026 : blue ? -0.045 : 0; const slow = blue || c.droop > 0 ? 0.55 : 1, br = live * firm * (cur ? 0.034 * sin(time * 2.8 + c.phi) : 0.013 * sin(time * 1.76 * slow + c.phi));
       if (c.rain > 0 && (c.rain -= dt) <= 0) { p0.copy(pos).y += 1.05 * c.root.scale.x; c.pourT = 0.2; c.pour = fx.ribbon(fx.water, { w: 0.075, life: 0.24, foam: 0, g: 15 }); }
@@ -250,24 +259,24 @@ export function createCups(ctx) {
       let hopY = 0; if (c.hops > 0 && !c.busy) { c.hopT += dt / c.hopD; if (c.hopT >= 1) { c.hops--; c.hopT = 0; c.twirl = 0; c.sv = -14 * Math.sqrt(c.hopH) * 0.75; stairs.press(lobbyOn ? -1 : c.tile, -1.4); if (c.hopH > 0.3) fx.dustRing(pos, 4, 0.7, 0.7); } else if (c.hopT > 0) hopY = arc(c.hopT) * c.hopH; } else if (c.busy) { c.hops = 0; c.twirl = 0; }
       // Drink sloshes with acceleration, never with position.
       p0.copy(pos).sub(c.lp).divideScalar(Math.max(dt, 1e-3)); if (dt === 0) p0.copy(c.pv); c.lp.copy(pos); c.svz += 0.5 * clamp(p0.x - c.pv.x, -14, 14); c.svx -= 0.5 * clamp(p0.z - c.pv.z, -14, 14); c.pv.copy(p0);
-      for (let i = 0; i < n; i++) {
-        c.sv += (-(c.sq - c.sqT - br - c.mood) * 330 - c.sv * 15) * hh; c.sq = clamp(c.sq + c.sv * hh, -0.36, 0.36); c.lvx += ((tx - c.lx) * 60 - c.lvx * 11) * hh; c.lx += c.lvx * hh; c.lvz += ((tz - c.lz) * 60 - c.lvz * 11) * hh; c.lz += c.lvz * hh; c.tv += ((ty - c.turn) * 46 - c.tv * 9) * hh; c.turn += c.tv * hh;
-        c.wvx += (-c.wx * 90 - c.wvx * 5) * hh; c.wx += c.wvx * hh; c.wvz += (-c.wz * 90 - c.wvz * 5) * hh; c.wz += c.wvz * hh; c.svx += (-c.sx * 169 - c.svx * 3.1) * hh; c.sx = clamp(c.sx + c.svx * hh, -0.42, 0.42); c.svz += (-c.sz * 169 - c.svz * 3.1) * hh; c.sz = clamp(c.sz + c.svz * hh, -0.42, 0.42);
-      }
+      springs(c, n, hh, tx, ty, tz, br);
       const fat = 1 / Math.sqrt(1 + c.sq), ax = clamp(c.lx + c.wx, -0.42, 0.42) * firm, az = clamp(c.lz + c.wz, -0.42, 0.42) * firm, yaw = c.yaw + c.turn + (c.twirl && c.hopT > 0 ? ease.io(clamp(c.hopT)) * 2 * PI : 0); c.g.scale.set(fat, 1 + c.sq, fat);
       // A leaning cup stands on the edge of its base, so it is lifted by just that much and never sinks in.
       c.g.position.y = hopY / c.root.scale.x + 0.2 * fat * sin(Math.min(0.6, Math.hypot(ax, az))); c.g.rotation.set(ax, yaw, az, 'ZXY');
       surface(c, yaw); c.liq.visible = c.level > 0.03 && !under; if (c.covered !== under) { c.covered = under; for (let j = 2; j < c.g.children.length; j++) c.g.children[j].visible = !under; } // no drink or hat inside a pile
       { const r = c.mat.userData.uniforms.uRim.value, w = c.stand && !c.cheer && !c.busy ? 1 : 0; if (w || r.r > 0) { r.lerp(w ? RIM : NONE, 1 - Math.exp(-real * 5)); if (!w && r.r < 0.02) r.setRGB(0, 0, 0); } }
       // Name plates pop up whole and duck away whole, a beat after a landing. Half see-through, the splash behind broke up the letters.
+      { const m = c.mat.userData.uniforms.uMark, w = cur && c.shared && !c.busy && !c.stand && !lobbyOn && !ctx.over ? 1 : 0; if (m.value !== w) m.value = Math.abs(m.value - w) < 0.01 ? w : lerp(m.value, w, 1 - Math.exp(-real * 9)); }
+      { const f = c.mat.userData.uniforms.uFoot; f.value = c.stand && !c.busy ? 1 : 0; }
       // Whoever's turn it is stands out: the others are in a little less light.
-      { const u = c.mat.userData.uniforms.uDim, w = focus && !cur && !c.busy && !ctx.over && cups.has(focus) && !lobbyOn ? 0.74 : c.stand && c.cheer && ctx.over ? 0.8 : 1; if (u.value !== w) u.value = Math.abs(u.value - w) < 0.004 ? w : lerp(u.value, w, 1 - Math.exp(-real * 5)); }
+      { const u = c.mat.userData.uniforms.uDim, w = focus && !cur && !c.busy && !ctx.over && cups.has(focus) && !lobbyOn ? (c.shared && c.tile === cups.get(focus).tile ? 0.6 : 0.74) : c.stand && c.cheer && ctx.over ? 0.8 : 1; if (u.value !== w) u.value = Math.abs(u.value - w) < 0.004 ? w : lerp(u.value, w, 1 - Math.exp(-real * 5)); }
       // Once the name on a turn has been read it steps back, so the tiles behind it can be read too. The banner, the ring and the light still say who it is.
       if (cur && c.tagOn > 0.5) c.named += real;
-      if (c.hush) c.tagW = 0.2; else if (c.tagW > 0) c.tagW -= real; const shown = c.tagOn > 0.5 && !(cur && c.named > 2.6 && !cam.free) && !c.hush && c.tagW <= 0 && !(can.on && can.cup === c); c.tagP = calm ? +shown : clamp(c.tagP + (shown ? real / 0.24 : -real / 0.09)); c.tag.visible = c.tagP > 0;
-      if (c.tag.visible) { c.tp.lerp(pos, c.tp.distanceToSquared(pos) > 9 ? 1 : 1 - Math.exp(-real * 26)); const ts = camera.position.distanceTo(pos) * 0.047 * tagK * (0.6 + 0.4 * (shown ? ease.back(c.tagP) : c.tagP)); const low = cam.shot?.name === 'board' && !c.stand && !c.busy && !lobbyOn && c.named >= 0; c.tag.scale.set(ts * 3.55, ts * (low ? 0.874 : 1.165), 1); c.tag.center.x = 0.5; T.tagSide(c.tag.material.map, low); c.tag.center.y = low ? 1 : 0;
-        // From above the plate hangs on the riser under the tile, over the bulbs: small enough to cover nothing on the step below or behind.
-        if (low) { tilePos(c.tile, p2); c.tag.position.set(p2.x + (Math.abs(p2.x) > 2 ? -0.1 * Math.sign(p2.x) : 0), p2.y, p2.z + 0.5); } else c.tag.position.set(c.tp.x, c.tp.y + hopY + (CUP_H + (c.g.userData.tall || 0)) * c.root.scale.x + 0.1 + sin(time * 3) * 0.035 * live, c.tp.z); } else c.tp.copy(pos);
+      const above = cam.shot?.name === 'board' || cam.shot?.name === 'cup', low = above && !c.stand && !lobbyOn && c.named >= 0; if (c.hush || c.busy || c.pass) c.tagW = c.hush ? 0.2 : 0.09; else if (c.tagW > 0) c.tagW -= real; const shown = c.tagOn > 0.5 && !(cur && !low && c.named > 2.6 && !cam.free) && !c.hush && c.tagW <= 0 && !(can.on && can.cup === c); c.tagP = calm ? +shown : clamp(c.tagP + (shown ? real / 0.24 : -real / 0.09)); c.tag.visible = c.tagP > 0;
+      if (c.tag.visible) { c.tp.lerp(pos, c.tp.distanceToSquared(pos) > 9 ? 1 : 1 - Math.exp(-real * 26)); const ts = camera.position.distanceTo(pos) * 0.047 * tagK * (low ? 1 : clamp(600 / (cam.high || 600), 1, 1.5)) * (0.6 + 0.4 * (shown ? ease.back(c.tagP) : c.tagP)); c.tag.scale.set(ts * 3.55, ts * (low ? 0.874 : 1.165), 1); c.tag.center.x = 0.5; T.tagSide(c.tag.material.map, low); c.tag.center.y = low ? 1 : 0;
+        // On the board the plate hangs on the riser under the tile, over the bulbs: small enough to cover nothing on the step below or behind.
+        // Its tail stands under the cup it belongs to. If somebody stands on the tile below, the plate makes room for their cup.
+        c.tagD = 0; if (low) { tilePos(c.tile, p2); let room = 0.1; for (const o of cups.values()) if (o !== c && Math.abs(o.root.position.x - p2.x - 0.3) < 0.45 && o.root.position.z - p2.z > 0.5 && o.root.position.z - p2.z < 1.5) room = -0.24; const wide = ts * 3.55, at = Math.min(pos.x - p2.x, room + wide * c.tag.material.map.userData.half * 0.62); c.tag.position.set(p2.x + at, p2.y, p2.z + 0.5); c.tagD = (at - room) / wide; } else c.tag.position.set(c.tp.x, c.tp.y + hopY + (CUP_H + (c.g.userData.tall || 0)) * c.root.scale.x + 0.1 + sin(time * 3) * 0.035 * live, c.tp.z); } else c.tp.copy(pos);
     }
     seats.step(lobbyOn || ctx.over || cam.shot?.name === 'toast', camera);
   }
@@ -276,8 +285,14 @@ export function createCups(ctx) {
   // Only the few largest cups are drawn in full detail, however many stand close, and none while the picture is soft behind a card.
   const CLOSE = 5, sizes = []; let near = 150, best = false; // `best`: a photo has everybody in full detail
   const FR = new THREE.Frustum(), BALL = new THREE.Sphere();
+  // A name plate near the side of the picture slides in until all of it can be read. Its tail stays over the cup.
+  function inside(tag, camera, full, set = 0) {
+    const m = tag.material, half = (m.map?.userData.half || 0) * tag.scale.x, P = camera.projectionMatrix.elements; p2.copy(tag.position).applyMatrix4(camera.matrixWorldInverse); if (p2.z > -0.5 || !half) return;
+    // `full` is one piece of a larger picture: there the edge that counts is the edge of the whole
+    const k = (full ? 1 / (Math.tan((camera.fov * PI) / 360) * camera.aspect) : P[0]) / -p2.z, x = (p2.x - set * tag.scale.x) * k - (full ? 0 : P[8]), far = (half / tag.scale.x) * 0.8, d = clamp(set - pull(x, half * k) / k / tag.scale.x, -far, far); tag.center.x = 0.5 + d; if (m.userData.tail) m.userData.tail.value = d;
+  }
   function draw(camera, high, full) {
-    camera.updateMatrixWorld(); FR.setFromProjectionMatrix(MB.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)); const k = (high * CUP_H) / (2 * Math.tan((camera.fov * PI) / 360)); near = quality.near || 150;
+    camera.updateMatrixWorld(); for (const c of cups.values()) if (c.tag.visible) inside(c.tag, camera, full, c.tagD); FR.setFromProjectionMatrix(MB.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)); const k = (high * CUP_H) / (2 * Math.tan((camera.fov * PI) / 360)); near = quality.near || 150;
     if (cups.size > CLOSE) { let n = 0; for (const c of cups.values()) sizes[n++] = c.px; sizes.length = n; sizes.sort((a, b) => b - a); near = Math.max(near, sizes[CLOSE] * 1.12); } best = !!full; batch.begin(); for (const c of cups.values()) lay(c, camera, k); for (const q of ghosts) lay(q.c, camera, k); batch.end();
   }
   function lay(c, camera, k) {
@@ -285,10 +300,11 @@ export function createCups(ctx) {
     batch.put(WALL, c.g.matrixWorld, false, false); if (c.liq.visible) batch.put(WET, c.liq.matrixWorld, c.near, seen); if (!c.covered) for (const p of c.parts) batch.put(p.slot, p.node.matrixWorld, c.near, seen, p.cell?.());
   }
   // Cheering: a squash and a rock from side to side, once a beat, with the base on the ground the whole time. The win
-  // is seen from nearly level, where a hopping cup shows no shadow and looks as if it hangs in the air.
-  function bop(c, time) { const beat = Math.floor((time * 9 + c.phi) / (2 * PI)), m = calm ? 0.4 : 1; if (beat === c.beat) return; c.beat = beat; c.sv = -7 * m; c.wvz += (beat % 2 ? 1 : -1) * 2.6 * m; }
+  // is seen from nearly level, where a hopping cup shows no shadow and looks as if it hangs in the air. On the narrow letters the
+  // beat is nearly all squash: tipped any further, sky shows under the raised edge.
+  function bop(c, time) { const beat = Math.floor((time * 9 + c.phi) / (2 * PI)), m = calm ? 0.4 : 1; if (beat === c.beat) return; c.beat = beat; c.sv = (c.stand ? -9.5 : -7) * m; c.wvz += (beat % 2 ? 1 : -1) * (c.stand ? 0.7 : 2.6) * m; }
   function fidget(c, dt, cur, proud, blue, many) {
-    if (cur) { c.wait -= dt; if (c.wait < 0) { c.wait = rand(3.5, 6.5); c.hops = Math.random() < 0.3 ? 2 : 1; c.hopT = 0; c.hopH = 0.2; c.hopD = 0.27; c.sv = -4; } return; }
+    if (cur) { c.wait -= dt; if (c.wait < 0) { c.wait = c.shared ? rand(1.8, 2.8) : rand(3.5, 6.5); c.hops = Math.random() < 0.3 ? 2 : 1; c.hopT = 0; c.hopH = 0.2; c.hopD = 0.27; c.sv = -4; } return; }
     c.fidget -= dt * many; if (c.fidget > 0) return; c.fidget = rand(4, 11); const r = Math.random();
     if (blue) { c.sv = -3.5; c.wvx += 1.4; } // a sigh
     else if (proud && r < 0.5) { c.hops = 1; c.hopT = 0; c.hopH = 0.14; c.hopD = 0.24; c.tv += 5; }
@@ -300,9 +316,9 @@ export function createCups(ctx) {
     add, remove, goal, hop, drink, refill, lead, slideBack, launch, swap, gather, crowd, ground, waterRound, wobbleEdge, pushups, cheer, bop, shotgun, land, travel, settle, step, draw, liquid, can, hold,
     halt() { for (const c of cups.values()) { settle(c); c.stand = null; c.cheer = false; c.hops = 0; c.party = false; c.level = c.want; c.droop = c.shiver = c.rain = c.pourT = 0; } can.clear(); cam.push(0); fx.spot(null); ctx.over = false; ctx.slide = null; }, lobby(v) { lobbyOn = v; }, get inLobby() { return lobbyOn; }, calm(v) { calm = v; fx.calm?.(v); }, get isCalm() { return calm; },
     badges: seats.badges,
-    focus(id) { focus = id; const c = cups.get(id); if (!c) return; c.wait = 5; c.named = 0; for (const o of new Set([...cups.values()].map((x) => x.sat))) seats.settle(o); }, ranks(a, b) { leader = a; sad = b; },
+    focus(id) { focus = id; const c = cups.get(id); if (!c) return; c.wait = c.shared ? 1.6 : 5; c.named = 0; for (const o of new Set([...cups.values()].map((x) => x.sat))) seats.settle(o); }, ranks(a, b) { leader = a; sad = b; },
     place(id, i) { const c = cups.get(id); if (c) { c.tile = i; c.dest = null; } }, warm() { can.warm(); },
-    contacts(k) { for (const c of cups.values()) { const p = c.root.position, g = c.stand && !c.busy ? c.stand.y : groundAt(p.x, p.z) + (Math.abs(p.x) < 3.2 && p.z < 0.625 && p.z > -8.2 ? 0.15 : 0), s = c.root.scale.x; k.add(p.x, g, p.z, 0.215 * s, Math.max(0, p.y + c.g.position.y * s - g), 1, 1, 0, 0, glowC.set(c.color).multiplyScalar(0.012 * ctx.sky.sun.intensity)); } can.contacts(k); for (const q of ghosts) { const p = q.c.root.position; k.add(p.x, groundAt(p.x, p.z), p.z, 0.2 * q.s, Math.max(0, p.y - q.y), 1 - clamp(q.t / 0.3)); } },
+    contacts(k) { let up = 0; for (const f of ctx.feet) f.z = 0; for (const c of cups.values()) { if (c.stand && !c.busy && up < ctx.feet.length) ctx.feet[up++].set(c.root.position.x, 0.21 * c.root.scale.x, 0.85); const p = c.root.position, g = c.stand && !c.busy ? c.stand.y : groundAt(p.x, p.z) + (Math.abs(p.x) < 3.2 && p.z < 0.625 && p.z > -8.2 ? 0.15 : 0), s = c.root.scale.x; k.add(p.x, g, p.z, 0.215 * s, Math.max(0, p.y + c.g.position.y * s - g), 1, 1, 0, 0, glowC.set(c.color).multiplyScalar(0.012 * ctx.sky.sun.intensity)); } can.contacts(k); for (const q of ghosts) { const p = q.c.root.position; k.add(p.x, groundAt(p.x, p.z), p.z, 0.2 * q.s, Math.max(0, p.y - q.y), 1 - clamp(q.t / 0.3)); } },
   };
 }
 const RIM = new THREE.Color(1.0, 0.66, 0.36), NONE = new THREE.Color(0, 0, 0), DUSTY = new THREE.Color('#d9b48a'), FOAMY = new THREE.Color('#fff3df');
@@ -350,7 +366,7 @@ export function createShow(ctx, { crew, die, hero, state }) {
     for (let i = 0; i < 130 * quality.fx; i++) fx.conf1(a.set(rand(-2.4, 2.4), 7.2, -12.2), b.set(rand(-2.8, 2.8), rand(6, 12.5), rand(1, 6))); for (const o of cups.values()) if (o !== c) o.party = true; crew.crowd(id); ctx.watch = c; await clock.wait(0.46);
   }
   // The first second goes everywhere; after that the balls leave to the sides, clear of the name and the winner.
-  function fountain(n) { let i = 0; const f = () => { if (i++ >= n) return; const s = i % 2 ? 1 : -1, wide = i > 14; fx.spawn(fx.pong, a.set(hero.giant.position.x + (wide ? s * rand(0.8, 1.6) : rand(-1.4, 1.4)), 7, -12.4 + rand(-1, 1)), wide ? b.set(s * rand(3.4, 5.4), rand(7, 10), rand(-1.5, 1.5)) : b.set(rand(-1.9, 1.9), rand(7, 10), rand(3.2, 6.4))); clock.wait(0.055).then(f); }; f(); }
+  function fountain(n) { let i = 0; const f = () => { if (i++ >= n) return; const s = i % 2 ? 1 : -1, wide = i > 14; fx.spawn(fx.pong, a.set(hero.giant.position.x + (wide ? s * rand(0.8, 1.6) : rand(-1.4, 1.4)), 0.82 * hero.giant.scale.x, hero.giant.position.z + 0.2 + rand(-1, 1)), wide ? b.set(s * rand(3.4, 5.4), rand(7, 10), rand(-1.5, 1.5)) : b.set(rand(-1.9, 1.9), rand(7, 10), rand(3.2, 6.4))); clock.wait(0.055).then(f); }; f(); }
   function calmDown() { ctx.over = false; fx.show(0); fx.partyOff(); fx.dim(1); fx.spot(null); sky.dim(1); for (const c of cups.values()) { c.stand = null; c.cheer = c.party = false; } fx.clearPong(); }
   return { contacts(k) { if (tag.visible) k.add(tag.position.x, TRAY.y, tag.position.z + 0.12, tag.scale.x * 0.4, Math.max(0, tag.position.y - DIE_HALF - 0.1), 0.9 * tag.material.opacity); }, roll, clearDie, burst, celebrate, calmDown, tag, maps, clear() { tag.visible = false; die.group.visible = false; ctx.diePos = null; ctx.watch = null; } };
 }

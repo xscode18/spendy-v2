@@ -100,7 +100,7 @@ export function tileFace(cg, hg, rg, type, mode) {
   // outline
   hg.fillStyle = '#000'; hg.fillRect(0, 0, S, S); const line = (g, c, w, i, r) => { g.strokeStyle = c; g.lineWidth = w; round(g, i, i, S - i * 2, S - i * 2, r); g.stroke(); };
   if (f.look === 'red' && !haz) { for (const [g, c, d] of [[cg, '#fff3dc', bg], [hg, '#606060', '#000']]) { g.fillStyle = c; flutes(g, S, 11, 11, 13); g.fillStyle = d; round(g, 31, 31, S - 62, S - 62, 34); g.fill(); } }
-  else if (haz) { cg.save(); round(cg, 13, 13, S - 26, S - 26, 40); cg.clip(); cg.fillStyle = '#ffc23a'; cg.fillRect(0, 0, S, S); cg.fillStyle = '#0a1539'; for (let i = -6; i < 16; i++) { cg.beginPath(); cg.moveTo(i * 46, S); cg.lineTo(i * 46 + 23, S); cg.lineTo(i * 46 + 23 + S * 0.7, 0); cg.lineTo(i * 46 + S * 0.7, 0); cg.fill(); } cg.restore(); cg.fillStyle = bg; round(cg, 35, 35, S - 70, S - 70, 30); cg.fill(); line(hg, '#8c8c8c', 22, 24, 34); }
+  else if (haz) { cg.save(); round(cg, 13, 13, S - 26, S - 26, 40); cg.clip(); cg.fillStyle = '#ffc23a'; cg.fillRect(0, 0, S, S); cg.fillStyle = '#0a1539'; for (let i = -6; i < 16; i++) { cg.beginPath(); cg.moveTo(i * 46, S); cg.lineTo(i * 46 + 23, S); cg.lineTo(i * 46 + 23 + S * 0.7, 0); cg.lineTo(i * 46 + S * 0.7, 0); cg.fill(); } cg.restore(); cg.fillStyle = bg; round(cg, 31, 31, S - 62, S - 62, 32); cg.fill(); line(hg, '#8c8c8c', 18, 22, 36); }
   // Win: a broad rounded brass frame round a field of calm golden enamel. All the metal is in the frame, away from the word.
   else if (gold) {
     cg.fillStyle = '#c58526'; cg.fillRect(0, 0, S, S); const v = cg.createRadialGradient(S / 2, S * 0.42, 20, S / 2, S / 2, S * 0.6); v.addColorStop(0, '#fbcf6a'); v.addColorStop(1, '#e6a12c'); round(cg, FRAME, FRAME, S - FRAME * 2, S - FRAME * 2, 24); cg.fillStyle = v; cg.fill(); line(cg, '#4a2806', 11, FRAME + 2, 24); /* an engraved groove, wide enough to stay whole at board distance; the metal stops before it */
@@ -109,9 +109,10 @@ export function tileFace(cg, hg, rg, type, mode) {
   else if (f.look === 'stripe') { /* the checks are the outline */ }
   else { const c = light ? fg : f.look === 'navy' ? '#f3b52e' : '#fff3dc'; line(cg, c, light ? 9 : 8, 17, 41); line(hg, '#585858', 10, 17, 41); if (light) line(cg, c, 2.5, 28, 32); }
   // artwork and word: as large as the tile allows
-  const long = f.word.length > 6, top = f.look === 'stripe' ? 138 : f.num ? 122 : gold ? 126 : 118, k = f.look === 'stripe' ? 1.28 : haz ? 1.62 : f.num ? 1.9 : gold ? 1.5 : 1.72, base = f.look === 'stripe' ? 268 : haz ? 286 : gold ? 280 : 300, // numbers sit to the left of a printed cup, which is where a cup stands, so nobody covers their own number
-    ax = f.num ? (f.num.length > 1 ? 120 : 112) : S / 2, ak = f.num?.length > 1 ? k * 0.8 : k, room = S - (f.look === 'stripe' ? 40 : haz ? 86 : gold ? 124 : f.look === 'red' ? 74 : 62);
-  const words = (g, c) => { g.fillStyle = c; g.textAlign = 'center'; g.textBaseline = 'alphabetic'; const gap = light && !long ? 5 : light ? 3 : 0, n = f.word.length, s = fit(g, f.word, room - gap * (n - 1), long ? 74 : 90), y = base - (90 - s) * 0.16; if (!gap) { g.fillText(f.word, S / 2, y); return; } /* dark letters on cream get a little air between them */ g.textAlign = 'left'; let x = S / 2 - (g.measureText(f.word).width + gap * (n - 1)) / 2; for (let i = 0; i < n; i++) { g.fillText(f.word[i], x + g.measureText(f.word.slice(0, i + 1)).width - g.measureText(f.word[i]).width + gap * i, y); } }, ink = light ? fg : gold ? C.navy : '#fff6e4';
+  const long = f.word.length > 6, top = f.look === 'stripe' ? 127 : haz ? 122 : f.num ? 122 : gold ? 126 : 118, k = f.look === 'stripe' ? 1.18 : haz ? 1.28 : f.num ? 1.9 : gold ? 1.5 : 1.72, base = f.look === 'stripe' ? 268 : haz ? 292 : gold ? 280 : 300, // numbers sit to the left of a printed cup, which is where a cup stands, so nobody covers their own number
+    ax = f.num ? (f.num.length > 1 ? 120 : 112) : S / 2, ak = f.num?.length > 1 ? k * 0.8 : k, room = S - (f.look === 'stripe' ? 40 : haz ? 78 : gold ? 124 : f.look === 'red' ? 74 : 62);
+  // A long word is set in a narrower cut, not a smaller size, so every word on the board is about as tall as SIPS.
+  const NARROW = haz ? 0.66 : 0.74, words = (g, c) => { g.fillStyle = c; g.textAlign = 'center'; g.textBaseline = 'alphabetic'; const n = f.word.length, gap = light && !long ? 5 : light ? 3 : long ? 2 : 0, free = room - gap * (n - 1), s = fit(g, f.word, free / NARROW, 90), k = Math.min(1, free / g.measureText(f.word).width), y = base - (90 - s) * 0.16; g.save(); g.translate(S / 2, y); g.scale(k, 1); if (!gap) { g.fillText(f.word, 0, 0); g.restore(); return; } /* dark letters on cream get a little air between them */ g.textAlign = 'left'; const d = gap / k, x = -(g.measureText(f.word).width + d * (n - 1)) / 2; for (let i = 0; i < n; i++) { g.fillText(f.word[i], x + g.measureText(f.word.slice(0, i + 1)).width - g.measureText(f.word[i]).width + d * i, 0); } g.restore(); }, ink = light ? fg : gold ? C.navy : '#fff6e4';
   const glass = (g, col, back) => { if (!f.num) return; g.save(); g.translate(f.num.length > 1 ? 262 : 247, 116); g.scale(1.12, 1.12); cup(g, col, back); g.restore(); };
   const [m, mg] = make(S); art(mg, f, ax, top, ak); words(mg, '#fff'); glass(mg, '#fff', '#fff'); mg.globalCompositeOperation = 'source-in'; mg.fillStyle = '#fff'; mg.fillRect(0, 0, S, S);
   const [e, eg] = make(S); eg.drawImage(m, 0, 0); eg.globalCompositeOperation = 'source-in'; eg.fillStyle = gold ? '#7a4a08' : light ? 'rgba(255,251,240,.95)' : 'rgba(4,4,26,.75)'; eg.fillRect(0, 0, S, S);
@@ -145,7 +146,7 @@ export function cupPrint(color, letter, pattern) {
 }
 export function giantPrint() {
   const W = 1536, H = 768, [c, g] = make(W, H), R = rng(33), red = '#cc1229', cream = '#fbf3e2'; g.fillStyle = red; g.fillRect(0, 0, W, H); const sh = g.createLinearGradient(0, 0, 0, H); sh.addColorStop(0, 'rgba(255,255,255,.08)'); sh.addColorStop(1, 'rgba(60,0,20,.34)'); g.fillStyle = sh; g.fillRect(0, 0, W, H);
-  for (const u of FACES) for (const [col, r] of [[cream, 176], [red, 137], [cream, 106]]) { g.fillStyle = col; star(g, u * W, 392, r); g.fill(); } g.fillStyle = cream; g.fillRect(0, 186, W, 11); g.fillRect(0, 598, W, 22); g.fillRect(0, 632, W, 7);
+  for (const u of FACES) for (const [col, r] of [[cream, 52], [red, 40], [cream, 30]]) { g.fillStyle = col; star(g, u * W, 256, r); g.fill(); } /* small and high: whole in every shot. Any lower and only its point looks out over the name, like a spike on the N */ g.fillStyle = cream; g.fillRect(0, 186, W, 11); g.fillRect(0, 598, W, 22); g.fillRect(0, 632, W, 7);
   // the fill mark, printed small under the lip
   g.fillStyle = cream; g.textAlign = 'center'; for (const u of FACES) { const x = u * W; g.font = `40px ${SLAB}`; g.fillText('500 GAL', x + 14, 172); g.fillRect(x - 170, 156, 84, 6); g.fillRect(x + 110, 156, 84, 6); }
   // rubbed print: the cream has cracked where the plastic flexed
@@ -177,7 +178,7 @@ export function nameTag(name, color) {
   g.save(); g.shadowColor = 'rgba(10,6,30,.5)'; g.shadowBlur = 8; g.shadowOffsetY = 3; g.fillStyle = '#fbf4e6'; shape(); g.restore(); g.fillStyle = '#fbf4e6'; shape();
   g.lineWidth = 8; g.strokeStyle = color; round(g, 256 - w / 2 + 6, 16, w - 12, 82, 41); g.stroke();
   g.fillStyle = C.navy; g.textAlign = 'center'; g.textBaseline = 'alphabetic'; g.fillText(name, 256, 58 + s * 0.36);
-  const t = tex(c, { aniso: 2 }); tagSide(t, false); return t;
+  const t = tex(c, { aniso: 2 }); t.userData.half = (w / 2 + 4) / 512; tagSide(t, false); return t;
 }
 // The plate is painted with a tail at both ends; the sprite shows it with one of them: pointing down at a cup, or up from below.
 export function tagSide(t, up) { t.repeat.y = (up ? 126 : 168) / 256; t.offset.y = up ? 70 / 256 : 0; }

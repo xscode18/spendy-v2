@@ -22,10 +22,12 @@
 .sendy.s-empty{background:none}.s-empty>.s-canvas{opacity:0}
 .s-vignette,.s-scrim{position:absolute;inset:0;pointer-events:none}
 .s-vignette{background:radial-gradient(ellipse at 50% 42%,transparent 62%,rgba(10,5,24,.34) 118%)}
-.s-scrim{top:auto;height:270px;background:linear-gradient(transparent,rgba(16,8,22,.5) 42%,rgba(16,8,22,.82));opacity:0;transition:opacity .25s}
+.s-scrim{top:auto;height:270px;background:linear-gradient(transparent,rgba(14,9,30,.3) 40%,rgba(14,9,30,.5));opacity:0;transition:opacity .25s}
 [data-dock=turn]>.s-scrim,[data-dock=card]>.s-scrim{opacity:1}
-/* on your turn it is nearly solid from just above the tape down, so no row of tiles shows through behind the words */
-[data-dock=turn]>.s-scrim{height:calc(278px + var(--sb));background:linear-gradient(rgba(11,10,40,0),rgba(11,10,40,.16) 9%,rgba(11,10,40,.62) 22%,rgba(11,10,40,.9) 34%,rgba(11,9,36,.95) 60%,rgba(10,8,32,.97))}
+/* on your turn: the tape and the buttons are solid and carry their own words, so the tray behind them stays in view. Only the line of small print at the foot stands on dark */
+[data-dock=turn]>.s-scrim{height:calc(278px + var(--sb));background:linear-gradient(transparent calc(100% - var(--sb) - 58px),rgba(9,7,28,.62) calc(100% - var(--sb) - 34px),rgba(9,7,28,.78)),linear-gradient(rgba(13,10,38,0),rgba(13,10,38,.28) 16%,rgba(13,10,38,var(--veil,.64)) 32%,rgba(13,10,38,var(--veil,.64)))}
+/* the whole board is up: the dice tray is all there is behind the buttons, so it may be seen better than a row of tiles cut in half */
+[data-dock=turn]:has(.s-turn [aria-pressed=true])>.s-scrim{--veil:.5}
 [data-dock=win]>.s-top>.s-strip{display:none}
 .s-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 
@@ -112,16 +114,16 @@
 /* three full rows; from seven players on, smaller chips, half of the next row, and a count of who is below */
 .s-roster{position:relative;margin:-1px -3px -3px}
 .s-players{--up:0px;--dn:0px;display:flex;flex-wrap:wrap;align-content:flex-start;gap:6px 8px;max-height:153px;overflow:auto;scrollbar-width:none;padding:3px 3px 6px!important;scroll-padding:3px;overscroll-behavior:contain}
-.s-players.side{-webkit-mask:linear-gradient(90deg,#000 calc(100% - 24px),transparent)!important;mask:linear-gradient(90deg,#000 calc(100% - 24px),transparent)!important}.s-players.many{max-height:161px}.s-players.more{--dn:12px}.s-players.past{--up:12px}
+.s-players:is(.side,.from){--lf:0px;--rt:0px;-webkit-mask:linear-gradient(90deg,transparent,#000 var(--lf),#000 calc(100% - var(--rt)),transparent)!important;mask:linear-gradient(90deg,transparent,#000 var(--lf),#000 calc(100% - var(--rt)),transparent)!important}.s-players.side{--rt:24px!important}.s-players.from{--lf:24px!important}.s-players.many{max-height:173px}.s-players.more{--dn:12px}.s-players.past{--up:12px}
 .s-players.more,.s-players.past{-webkit-mask:linear-gradient(transparent,#000 var(--up),#000 calc(100% - var(--dn)),transparent);mask:linear-gradient(transparent,#000 var(--up),#000 calc(100% - var(--dn)),transparent)}
 .s-more{position:absolute;right:5px;bottom:1px;padding:4px 10px 5px;border-radius:9px;pointer-events:none;color:#321c04;font:400 14px/1 var(--slab);text-shadow:0 1px 0 rgba(255,246,210,.85);background:linear-gradient(170deg,rgba(255,250,224,.7),transparent 45%,rgba(70,34,4,.25)),var(--k-brass) 0 0/110px,#d9a146;box-shadow:inset 0 0 0 1.5px rgba(74,38,6,.6),0 2px 0 #6d430f,0 4px 7px rgba(4,2,20,.6)}
 .s-players::-webkit-scrollbar,.s-tabs::-webkit-scrollbar,.s-chips::-webkit-scrollbar,.s-cards::-webkit-scrollbar,.s-swap::-webkit-scrollbar,.s-strip::-webkit-scrollbar,.s-awards::-webkit-scrollbar{display:none}
-.s-players li{display:flex;align-items:center;flex:none;min-width:calc(50% - 4px);max-width:100%;border-width:0;padding:0;height:44px;font-size:16.5px}.s-players.many li{height:38px;font-size:15.5px}
+.s-players li{display:flex;align-items:center;flex:none;min-width:calc(50% - 4px);max-width:100%;border-width:0;padding:0;height:44px;font-size:16.5px}.s-players.many li{height:42px;font-size:15.5px}
 .s-players li.new{animation:s-slap .42s cubic-bezier(.2,1.5,.4,1) both}@keyframes s-slap{from{transform:translateY(-34px) scale(1.35) rotate(-9deg);opacity:0}55%{opacity:1}}
 .s-tag{position:relative;flex:1;display:flex;align-items:center;gap:6px;height:100%;padding:0 0 0 9px!important;min-width:0}
-/* small chips keep a full-size place to tap */
-.many .s-tag::after,.many .s-x::after{content:"";position:absolute;inset:-3px 0}
-.s-mini .cup{width:26px;height:36px;filter:drop-shadow(0 2px 2px rgba(40,20,0,.45))}.many .s-mini .cup{width:23px;height:32px}.s-players .s-x{position:relative;width:46px;height:100%}
+/* every chip keeps a full-size place to tap: its two halves reach half way to the row above and below */
+.s-players .s-tag::after,.s-players .s-x::after{content:"";position:absolute;inset:-3px 0}
+.s-mini .cup{width:26px;height:36px;filter:drop-shadow(0 2px 2px rgba(40,20,0,.45))}.many .s-mini .cup{width:23px;height:32px}.s-players .s-x{position:relative;width:48px;height:100%}
 .s-name{overflow-wrap:anywhere;line-height:1.1;text-align:left}.s-players .s-name{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;padding-bottom:2px;margin-bottom:-1px}
 .s-x{width:48px;height:48px;flex:none;display:grid;place-items:center;border-radius:10px}.s-x .ic{width:17px;height:17px;color:#6b4a3a}
 .s-x:active .ic{transform:scale(.8)}
@@ -142,11 +144,11 @@
 .s-tabs button[aria-selected=true]{--hole:#f0dfbd}.s-tabs .ic{width:21px;height:21px}
 
 /* top corners of the lobby: a postcard on a strip of tape, and the settings knob */
-.s-where{position:relative;display:flex;align-items:center;gap:9px;min-height:50px;max-width:calc(100% - 62px);padding:4px 14px 4px 5px!important;color:var(--ink);transform:rotate(-1.2deg);filter:drop-shadow(0 3px 4px rgba(6,2,14,.55))}
+.s-where{position:relative;display:flex;align-items:center;gap:8px;min-height:46px;max-width:calc(100% - 62px);padding:4px 14px 4px 5px!important;color:var(--ink);transform:rotate(-1.2deg);filter:drop-shadow(0 3px 4px rgba(6,2,14,.55))}
 .s-where::before,.s-tape::before,.s-toast::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(rgba(255,250,230,.4),transparent 30%,rgba(110,70,20,.2)),var(--k-tape) 0 0/190px,#ecd9ab;clip-path:polygon(0 4%,1% 16%,0 28%,1.3% 42%,.2% 55%,1.2% 70%,0 84%,.8% 100%,99.4% 100%,100% 88%,98.8% 74%,100% 60%,99% 44%,100% 30%,98.9% 15%,99.8% 0)}
 .s-where,.s-tape,.s-toast{isolation:isolate}
-.s-where .s-print{width:52px;height:42px;border:2.5px solid #fff6e4;box-shadow:0 1px 3px rgba(40,20,0,.6)}
-.s-where-name{font:400 16px/1.1 var(--slab)}
+.s-where .s-print{width:46px;height:38px;border:2.5px solid #fff6e4;box-shadow:0 1px 3px rgba(40,20,0,.6)}
+.s-where-name{font:400 15px/1.1 var(--slab)}
 .s-print{display:block;position:relative;overflow:hidden;background:#33406e}.s-print .view{width:100%;height:100%}
 .s-print::after{content:"";position:absolute;inset:0;background:linear-gradient(140deg,rgba(255,255,255,.2),transparent 40%),var(--k-paper) 0 0/130px;mix-blend-mode:multiply;opacity:.8}
 
@@ -166,9 +168,9 @@
 .s-swatch::before{content:"";width:min(100%,42px);aspect-ratio:1;border-radius:50%;background:radial-gradient(circle at 33% 24%,rgba(255,255,255,.7),transparent 30%),radial-gradient(circle,transparent 56%,rgba(0,0,20,.32) 60%,rgba(255,255,255,.32) 66%,transparent 71%),var(--c);box-shadow:inset 0 -3px 5px rgba(0,0,20,.4),0 2px 0 rgba(4,2,20,.7),0 4px 6px rgba(2,2,20,.5)}
 .s-swatch b{position:absolute;min-width:21px;padding:2px 3px;border-radius:4px;background:var(--cream);color:var(--ink);font:400 12.5px/1.2 var(--slab);box-shadow:0 1px 2px rgba(0,0,0,.6)}
 .s-swatch[aria-checked=true]::before{outline:3px solid #fff0d2;outline-offset:1px}.s-swatch .s-tick{right:auto;top:auto;box-shadow:inset 0 0 0 2px #fff0d6,0 1px 3px rgba(0,0,0,.7)}
-.s-look{scroll-snap-align:start;position:relative;flex:none;width:calc((100% - 18px)/3);min-height:98px;border-width:6px;display:grid;justify-items:center;align-content:space-between;gap:2px;transition:transform .14s}
-.s-look .cup{width:52px;height:62px;filter:drop-shadow(0 2px 2px rgba(40,20,0,.4))}.s-look small{font-size:14px;line-height:1.05;font-weight:700}
-.s-look[aria-checked=true]{transform:translateY(-3px);outline:3px solid var(--gold);outline-offset:1px}
+.s-look{scroll-snap-align:start;position:relative;flex:none;width:calc((100% - 18px)/3);min-height:98px;border-width:6px;display:grid;grid-template:minmax(0,1fr) 2.1em/minmax(0,1fr);justify-items:center;gap:3px;font-size:14px;transition:transform .14s}
+/* the cup fills what the two lines for the name leave free, and every name starts at the same height */.s-look>span{height:100%;min-height:0;display:grid;place-items:center}.s-look .cup{width:auto;height:100%;max-height:92px;aspect-ratio:64/85;filter:drop-shadow(0 2px 2px rgba(40,20,0,.4))}.s-look small{font-size:14px;line-height:1.05;font-weight:700}
+.s-look[aria-checked=true]{outline:3px solid var(--gold);outline-offset:1px}
 
 /* ---------- playing ---------- */
 .s-top{position:absolute;top:0;left:0;right:0;padding:calc(9px + var(--st)) calc(9px + var(--sr)) 0 calc(9px + var(--sl));display:flex;gap:8px;align-items:center;pointer-events:none}
@@ -177,7 +179,7 @@
 .s-strip li{display:flex;align-items:center;gap:4px;min-width:55px;padding:2px 5px 2px 2px;border-radius:9px;color:#fff1dc;flex:none;height:42px;font-size:18px;letter-spacing:-.01em;font-variant-numeric:tabular-nums;text-shadow:0 1px 2px rgba(0,0,0,.9)}
 .s-strip li.on{color:var(--ink);text-shadow:none;background:linear-gradient(rgba(255,252,240,.6),transparent 40%,rgba(120,70,20,.2)),var(--k-paper) 0 0/171px,var(--cream);box-shadow:0 2px 0 #b59c71,0 4px 6px rgba(0,0,0,.5)}
 .s-strip .s-dot{width:29px;height:29px;font-size:14px}.s-strip .s-dot.two{font-size:11px}.s-strip b{min-width:19px;text-align:center}
-.s-strip .s-rest-of{min-width:0;padding:0}.s-rest-of button{height:42px;min-width:40px;padding:0 6px;border-radius:9px;color:#321c04;font:400 16px/1 var(--slab);text-shadow:0 1px 0 rgba(255,246,210,.85);background:linear-gradient(170deg,rgba(255,250,224,.7),transparent 45%,rgba(70,34,4,.25)),var(--k-brass) 0 0/110px,#d9a146;box-shadow:inset 0 0 0 1.5px rgba(74,38,6,.6),0 2px 0 #6d430f}
+.s-strip .s-rest-of{min-width:0;padding:0}.s-rest-of button::after{content:"";position:absolute;inset:-4px -4px -4px -8px}.s-rest-of button{position:relative;height:42px;min-width:40px;padding:0 6px;border-radius:9px;color:#321c04;font:400 16px/1 var(--slab);text-shadow:0 1px 0 rgba(255,246,210,.85);background:linear-gradient(170deg,rgba(255,250,224,.7),transparent 45%,rgba(70,34,4,.25)),var(--k-brass) 0 0/110px,#d9a146;box-shadow:inset 0 0 0 1.5px rgba(74,38,6,.6),0 2px 0 #6d430f}
 .s-pill{margin-left:auto;flex:none;border-radius:12px;height:50px;padding:0 12px 0 9px!important;display:flex;align-items:center;gap:6px;font:400 17px/1 var(--slab);font-variant-numeric:tabular-nums;background:linear-gradient(170deg,rgba(255,250,224,.7),transparent 42%,rgba(70,34,4,.3)),var(--k-brass) 0 0/110px,#d9a146}
 .s-pill span{text-shadow:0 1px 0 rgba(255,244,204,.75)}
 .s-pill em{font:700 14px/22px Barlow,sans-serif;background:var(--ink);color:#fff1dc;border-radius:6px;min-width:22px;text-align:center}
@@ -200,14 +202,14 @@
 .s-toast{position:relative;max-width:420px;padding:12px 24px;color:var(--ink);text-align:center;filter:drop-shadow(0 4px 7px rgba(6,2,14,.6));transform:rotate(.7deg);animation:s-stick .3s cubic-bezier(.2,1.5,.4,1);transition:opacity .28s,transform .28s}
 .s-toast.out{opacity:0;transform:translateY(-16px) rotate(4deg)}@keyframes s-stick{from{transform:scale(1.3) rotate(-4deg);opacity:0}}
 /* achievement: engraved brass plate held by two screws */
-.s-plaques{z-index:7}.sendy:has(.s-plaque) .s-toasts{top:calc(140px + var(--st))}
+.s-plaques{z-index:7}.sendy:not([data-scene=play]):has(.s-plaque) .s-toasts{top:calc(140px + var(--st))}[data-scene=play]>.s-plaques{top:auto;bottom:calc(var(--tape,190px) + 5px)}
 .s-plaque{display:flex;align-items:center;gap:10px;max-width:380px;padding:1px 30px;color:#321c04;border:7px solid transparent;border-image:var(--k-plate) 40 / 20px round;border-radius:9px;background:var(--k-screw) 3px 50%/22px no-repeat,var(--k-screw2) calc(100% - 1px) 50%/22px no-repeat,linear-gradient(115deg,rgba(255,252,226,.75),transparent 32%,rgba(255,246,206,.4) 52%,transparent 66%),var(--k-brass) 0 0/120px,#dba648;background-origin:padding-box;background-clip:border-box;filter:drop-shadow(0 8px 12px rgba(6,2,14,.6));animation:s-drop .5s cubic-bezier(.2,1.4,.4,1);transition:opacity .28s,transform .28s}
 .s-plaque .ic{width:30px;height:30px}.s-plaque b{display:block;font:400 18px/1.1 var(--slab);text-shadow:0 1px 0 rgba(255,246,210,.85)}.s-plaque small{font-size:15px;line-height:1.2;display:block}
 /* on the win screen it is one of the award plates: it slides into view and shines once */
 .s-award{isolation:isolate}
 .s-award.new::after{content:"";position:absolute;z-index:-1;inset:-8px;border-radius:9px;background:linear-gradient(105deg,transparent 35%,rgba(255,255,240,.6) 50%,transparent 65%) 130% 0/260% 100% no-repeat;pointer-events:none;animation:s-shine .9s .6s both}@keyframes s-shine{from{background-position:130% 0}to{background-position:-40% 0}}
 .s-award .ic{width:28px;height:28px}
-.s-plaque.out{opacity:0;transform:translateY(-30px)}@keyframes s-drop{from{transform:translateY(-90px) rotate(-5deg);opacity:0}}
+.s-plaque.out{opacity:0;transform:translateY(24px)}@keyframes s-drop{from{transform:translateY(60px) rotate(-4deg);opacity:0}}
 
 /* chug countdown: a kitchen timer over the picture on the card */
 .s-count{position:absolute;display:grid;place-items:center;border-radius:50%;pointer-events:none;color:#fff4e0;background:radial-gradient(circle at 34% 22%,rgba(255,255,255,.4),transparent 34%),radial-gradient(circle,#d3203a 0 52%,#8d0c1e 56%,var(--cream) 57% 66.5%,#8a5a1c 68%,#f0c668 69.5%,#b27a26 71%);box-shadow:0 5px 0 #6d430f,0 12px 20px rgba(4,0,30,.6),inset 0 2px 2px rgba(255,250,220,.8);animation:s-pop .3s cubic-bezier(.2,1.5,.4,1)}
@@ -221,11 +223,11 @@
 .s-win{gap:9px}.s-win h1{font-size:32px;text-align:center;overflow-wrap:anywhere;color:#ffe2a0;text-shadow:0 2px 0 #7d4a08,0 4px 7px rgba(2,2,30,.8)}
 .s-podium{display:grid;grid-template-columns:1fr 1.15fr 1fr;align-items:end;gap:4px}
 .s-podium li{display:grid;justify-items:center;min-width:0}.s-podium .p1{grid-column:2;grid-row:1}.s-podium .p2{grid-column:1;grid-row:1}.s-podium .p3{grid-column:3;grid-row:1}
-.s-stand .cup{width:46px;height:56px;margin-bottom:-4px;position:relative;z-index:1;filter:drop-shadow(0 3px 3px rgba(2,2,20,.6))}.p1 .s-stand .cup{width:56px;height:69px}
+.s-stand{position:relative;z-index:1;display:grid;justify-items:center}.s-stand::after{content:"";position:absolute;z-index:-1;left:-4%;right:-22%;bottom:-8px;height:11px;border-radius:50%;background:radial-gradient(closest-side,rgba(4,2,22,.85),rgba(4,2,22,.45) 55%,transparent)}.s-stand .cup{width:46px;height:56px;margin-bottom:-6px;position:relative}.p1 .s-stand .cup{width:56px;height:69px}
 .s-dock.in .s-podium li{animation:s-rise .5s cubic-bezier(.2,1.3,.4,1) both .5s}.s-dock.in .s-podium .p2{animation-delay:.32s}.s-dock.in .s-podium .p3{animation-delay:.16s}@keyframes s-rise{from{transform:translateY(46px);opacity:0}}
 .s-block{width:100%;text-align:center;border:8px solid transparent;border-image:var(--k-wood) 40 / 16px stretch;border-radius:9px;display:grid;justify-items:center;align-content:start;padding-bottom:1px;min-height:74px;color:#fff4e0;text-shadow:0 1px 2px rgba(20,0,0,.9);--p:#3059cf;--w:rgba(38,76,190,.5);background:linear-gradient(rgba(255,220,170,.24),transparent 50%,rgba(4,4,40,.34)),linear-gradient(var(--w),var(--w)),var(--t-paint) 20px 60px/420px,var(--p);background-origin:border-box;background-blend-mode:normal,normal,multiply,normal;box-shadow:0 4px 8px rgba(2,0,20,.55)}
 .p1 .s-block{min-height:96px;border-image-source:var(--k-wood3);--p:#d5203a;--w:rgba(190,22,44,.5)}.p2 .s-block{border-image-source:var(--k-wood6)}.p3 .s-block{min-height:66px;border-image-source:var(--k-wood4);--p:#fff0d2;--w:rgba(250,232,198,.6);color:var(--ink);text-shadow:0 1px 0 rgba(255,250,235,.8)}
-.s-block b{font:400 20px/1 var(--slab)}.p1 .s-block b{font-size:31px}.s-block .s-name{font-size:15px;text-align:center}.s-block small{font-size:14px;line-height:1.15}
+.s-block b{font:400 27px/.86 var(--slab);margin:3px 0 6px}.p1 .s-block b{font-size:42px}.s-block .s-name{font-size:15px;text-align:center}.s-block small{font-size:14px;line-height:1.15}
 /* one engraved plate at a time, the edge of the next one showing so it is plain there are more, and dots to say how many */
 .s-awards{display:grid;grid-auto-flow:column;grid-auto-columns:100%;gap:8px;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none;padding:0 0 4px!important;scroll-snap-type:x mandatory}
 .s-awards.peek{grid-auto-columns:calc(100% - 32px)}.s-awards .s-award{align-content:center}.s-awards.peek>:last-child{scroll-snap-align:end}
@@ -234,10 +236,10 @@
 .s-award>b,.s-award .s-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.s-award>b{white-space:normal;font:400 15.5px/1.15 var(--slab);text-shadow:0 1px 0 rgba(255,246,210,.85)}.s-award>span{grid-column:2;grid-row:1/3;display:flex;align-items:center;gap:7px;max-width:140px}.s-award .s-dot{width:30px;height:30px;font-size:13px}.s-award small{font-size:14px;line-height:1.15}
 .s-rest{border-radius:9px;background:rgba(6,8,40,.55);box-shadow:inset 0 3px 7px rgba(0,0,20,.7);padding:3px 12px!important}
 .s-rest li{display:flex;align-items:center;gap:7px;height:31px;font-size:15.5px}.s-rest li+li{box-shadow:0 -1px 0 rgba(150,180,255,.16)}.s-rest .s-dot{width:26px;height:26px;font-size:12px}.s-rest b{font:400 14px/1 var(--slab);min-width:18px}.s-rest .s-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.s-rest small{font-size:14px;min-width:56px;text-align:right}
-.s-rest em{font:600 14px/20px Barlow,sans-serif;padding:0 7px;border-radius:5px;color:#321c04;background:#e9bf66}
+.s-rest em{font:700 14px/20px Barlow,sans-serif;padding:0 9px 1px;border-radius:6px;color:#321c04;text-shadow:0 1px 0 rgba(255,246,210,.85);background:linear-gradient(170deg,rgba(255,250,224,.7),transparent 45%,rgba(70,34,4,.25)),var(--k-brass) 0 0/110px,#d9a146;box-shadow:inset 0 0 0 1.5px rgba(74,38,6,.6),0 2px 0 #6d430f,0 3px 5px rgba(4,2,20,.5)}
 .s-rest.long{max-height:112px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:rgba(243,234,217,.6) transparent;padding-bottom:12px!important;-webkit-mask:linear-gradient(#000 calc(100% - 16px),rgba(0,0,0,.25));mask:linear-gradient(#000 calc(100% - 16px),rgba(0,0,0,.25))}
 /* places and awards together: the podium gives up a fifth of its height */
-.s-win.full{gap:8px}.full .s-stand .cup{width:37px;height:45px}.full .p1 .s-stand .cup{width:45px;height:56px}.full .s-block{min-height:62px}.full .p1 .s-block{min-height:76px}.full .p3 .s-block{min-height:58px}.full .s-block b{font-size:16px}.full .p1 .s-block b{font-size:23px}.full .s-block .s-name,.full .s-block small{line-height:1.05}
+.s-win.full{gap:8px}.full .s-stand .cup{width:37px;height:45px}.full .p1 .s-stand .cup{width:45px;height:56px}.full .s-block{min-height:62px}.full .p1 .s-block{min-height:76px}.full .p3 .s-block{min-height:58px}.full .s-block b{font-size:23px}.full .p1 .s-block b{font-size:33px}.full .s-block .s-name,.full .s-block small{line-height:1.05}
 .s-tools{display:flex;gap:9px;margin-top:5px}.s-btn.tool{flex:1 1 0;min-height:50px;padding:0;font-size:15px;line-height:1.05;gap:6px;border-width:7px}
 
 /* ---------- menu ---------- */
@@ -247,9 +249,12 @@
 .s-sheet.in{animation:s-up .34s cubic-bezier(.2,1.2,.4,1)}
 .s-sheet .s-head h2{font-size:30px;padding-left:6px}
 .s-sheet .s-tabs{flex:none;overflow:visible}.s-sheet .s-tabs button{flex:1 1 0;min-width:0}
-.s-body{--up:0px;--dn:0px;flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;margin:0 -4px;padding:3px 4px 16px;scrollbar-width:none;scroll-padding:16px 0 28px}.s-body::-webkit-scrollbar{display:none}
+.s-body{--up:0px;--dn:0px;flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;margin:0 -4px var(--lift,0px);padding:3px 4px 16px;scrollbar-width:none;scroll-padding:16px 0 28px}.s-body::-webkit-scrollbar{display:none}
 /* whichever end has more beyond it melts into the felt, well before the rim */
-.s-body.more{--dn:20px}.s-body.past{--up:16px}.s-body.more,.s-body.past{-webkit-mask:linear-gradient(transparent,#000 var(--up),#000 calc(100% - var(--dn)),transparent);mask:linear-gradient(transparent,#000 var(--up),#000 calc(100% - var(--dn)),transparent)}
+.s-body.more{--dn:16px}.s-body.past{--up:16px}.s-body.more,.s-body.past{-webkit-mask:linear-gradient(transparent,#000 var(--up),#000 calc(100% - var(--dn)),transparent);mask:linear-gradient(transparent,#000 var(--up),#000 calc(100% - var(--dn)),transparent)}
+/* a brass finger plate on the seam: there is more below */
+.s-below{flex:none;height:0;margin:-10px 0 0;position:relative;z-index:1;pointer-events:none;opacity:0;transition:opacity .15s}.s-body.more+.s-below{opacity:1}
+.s-below::before,.s-below::after{content:"";position:absolute;left:50%}.s-below::before{top:-5px;width:46px;height:18px;margin-left:-23px;border-radius:6px;background:linear-gradient(170deg,rgba(255,250,224,.7),transparent 45%,rgba(70,34,4,.25)),var(--k-brass) 0 0/110px,#d9a146;box-shadow:inset 0 0 0 1.5px rgba(74,38,6,.6),0 2px 0 #6d430f,0 4px 7px rgba(4,2,20,.6)}.s-below::after{top:-3px;width:9px;height:9px;margin-left:-4.5px;border:solid #321c04;border-width:0 2.5px 2.5px 0;transform:rotate(45deg) scale(.9)}
 .s-body>div{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
 .s-card{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;padding:2px 5px 4px}
 .s-card h3{display:flex;align-items:center;gap:8px;font-size:20px;color:var(--rust);text-shadow:0 1px 0 rgba(255,252,240,.9)}.s-card h3 .ic{width:23px;height:23px}
@@ -301,8 +306,17 @@
 @media (min-width:700px) and (min-height:521px){.s-dock>*{max-width:540px}.s-dock{padding-bottom:calc(26px + var(--sb))}.s-modal{align-items:center}.s-modes button{font-size:18px}.s-players,.s-players.more{max-height:172px}.s-where .s-print{width:64px;height:50px}.s-where-name{font-size:19px}}
 @media (max-width:429px){.s-modes button{font-size:14.5px;border-width:6px}}
 @media (max-width:389px){.s-post b{white-space:normal;font-size:14.5px}.s-strip li{min-width:52px;gap:3px;padding:2px 4px 2px 1px}.s-strip .s-dot{width:27px;height:27px;font-size:13px}.s-strip .s-rest-of{padding:0}.s-rest-of button{min-width:36px;padding:0 3px}.s-pick.faces{grid-template-columns:repeat(2,1fr)}.s-lobby .s-btn.big{font-size:21px}}
-@media (max-width:359px){.s-award>span{max-width:112px}.s-lobby .s-btn.big{font-size:18.5px!important}.s-panel,.s-sheet{border-width:14px}.s-modes{gap:4px;padding:4px}.s-modes button{font-size:14px;border-width:6px}.s-btn.big{font-size:22px}.s-chips.swatches{gap:2px}.s-tools{gap:6px}.s-btn.tool{font-size:14px;gap:3px;border-width:5px}.s-btn.tool .ic{width:18px;height:18px}.s-links .s-btn{min-width:0}.s-pick.faces{grid-template-columns:repeat(2,1fr)}.s-sheet .s-tabs button{font-size:14px}}
-@media (max-height:660px) and (min-height:521px){/* no room to spare: under Swap the empty row goes, so the card stays readable */.s-extra:has(.s-targets)~.s-links:empty{display:none}.s-swap{max-height:118px}.s-lobby{gap:8px;padding-top:6px}.s-lobby>.s-note{display:none}.s-players,.s-players.more{flex-wrap:nowrap;max-height:58px;padding-bottom:5px;-webkit-mask:none;mask:none}/* a fixed limit: were it a share of the row, showing the count would resize every chip and throw the count off */.s-players li{min-width:0;max-width:172px}.s-roster{display:flex;align-items:center;gap:7px}.s-players{min-width:0}.s-more{position:static;flex:none}.s-lobby .s-btn.big{min-height:54px}.sendy input[type=text]{height:50px}.s-turn{gap:8px}.s-hint{font-size:14px}.s-win>.s-note{display:none}[data-dock=win]>.s-top>.s-pill{display:none}.s-rest li{height:28px}.s-rest.long{max-height:76px}.full .s-stand{display:none}.full{gap:6px!important}.full .s-block{min-height:56px!important}.s-win .s-btn.big{min-height:54px}.s-win h1{font-size:26px}.s-stand .cup{width:36px;height:44px}.p1 .s-stand .cup{width:42px;height:52px}.s-block{min-height:58px}.p1 .s-block{min-height:72px}.p3 .s-block{min-height:56px}}
+/* the sixteen colours: eight in a row are too narrow for a finger below 446 px, so a third row, and where there is no height for that, pages */
+@media (max-width:445px) and (min-height:661px) and (min-width:360px){.s-chips{min-height:157px}.s-chips.swatches{grid-template:repeat(3,48px)/repeat(6,minmax(0,1fr));gap:0 1px;padding:7px 0 6px}.s-swatch{height:48px}}
+@media (max-width:445px) and (max-height:660px),(max-width:359px){.s-chips.swatches{grid-template:repeat(2,50px)/none;grid-auto-flow:column;grid-auto-columns:calc(100%/6);gap:6px 0;margin:0;overflow-x:auto}.s-swatch{scroll-snap-align:start}}
+@media (max-width:359px){.s-chips.swatches{grid-auto-columns:calc(100%/5)}}
+@media (max-width:359px){.s-award>span{max-width:112px}.s-lobby .s-btn.big{font-size:18.5px!important}.s-panel,.s-sheet{border-width:14px}.s-modes{gap:4px;padding:4px}.s-modes button{font-size:14px;border-width:6px}.s-btn.big{font-size:22px}.s-tools{gap:6px}.s-btn.tool{font-size:14px;gap:3px;border-width:5px}.s-btn.tool .ic{width:18px;height:18px}.s-links .s-btn{min-width:0}.s-pick.faces{grid-template-columns:repeat(2,1fr)}.s-sheet .s-tabs button{font-size:14px}}
+@media (max-height:660px) and (min-height:521px){/* no room to spare: under Swap the empty row goes, so the card stays readable */.s-extra:has(.s-targets)~.s-links:empty{display:none}[data-dock=card]>.s-scrim{height:150px}.s-card-dock .s-btn.big{min-height:56px}.s-card-dock{gap:11px}.s-swap{max-height:118px}.s-lobby{gap:8px;padding-top:6px}.s-lobby>.s-note{display:none}.s-players,.s-players.more{flex-wrap:nowrap;max-height:58px;padding-bottom:5px;-webkit-mask:none;mask:none}/* a fixed limit: were it a share of the row, showing the count would resize every chip and throw the count off */.s-players li{min-width:0;max-width:172px}.s-roster{display:flex;align-items:center;gap:7px}.s-players{min-width:0}.s-more{position:static;flex:none}.s-lobby .s-btn.big{min-height:54px}.sendy input[type=text]{height:50px}.s-turn{gap:8px}.s-hint{font-size:14px}}
+/* The win panel leaves room for the name and whoever stands on it. `room` in game/ui/extras.js measures and takes the first of these that is enough. */
+.s-snug .s-rest li{height:28px}.s-snug .s-rest.long{max-height:76px}.s-snug.full .s-stand{display:none}.s-snug.full{gap:6px}.s-snug .s-btn.big{min-height:54px}.s-snug .s-stand .cup{width:36px;height:44px}.s-snug .p1 .s-stand .cup{width:42px;height:52px}.s-snug .s-podium .s-block{min-height:56px}.s-snug .s-podium .p1 .s-block{min-height:72px}[data-dock=win]:has(.s-snug)>.s-top>.s-pill{display:none}
+.s-win.s-tight{gap:5px;padding:5px 9px 5px;margin-bottom:-4px}.s-tight>.s-note,.s-tight .s-stand{display:none}.s-tight .s-btn.big{min-height:50px}.s-tight .s-podium .s-block{border-width:6px;min-height:50px}.s-tight .s-podium .p1 .s-block{min-height:58px}.s-tight .s-podium .s-block b{font-size:20px;margin:2px 0 3px}.s-tight .s-podium .p1 .s-block b{font-size:25px}.s-tight .s-block .s-name,.s-tight .s-block small{line-height:1.05}.s-tight .s-rest{padding-block:1px!important}.s-tight .s-rest li{height:26px}.s-tight .s-rest .s-dot{width:23px;height:23px}.s-tight .s-rest.long{max-height:64px}.s-tight .s-award{border-width:6px}.s-tight .s-tools{margin-top:3px}
+/* the smallest phones: a name takes two lines at most */
+.s-least .s-block .s-name{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}.s-least .s-rest.long{max-height:54px}
 /* wide and short: controls move to the side and the picture shifts over to make room */
 .s-side>.s-dock{left:auto;top:0;width:calc(min(46%,400px) + var(--sr));padding:0;align-items:flex-end}
 .s-side>.s-dock>*{max-height:100%;overflow-y:auto;scrollbar-width:none;margin:0}
@@ -311,8 +325,8 @@
 .s-side>.s-dock[data-kind=turn],.s-side>.s-dock[data-kind=card]{width:calc(300px + var(--sr));padding:0 calc(14px + var(--sr)) calc(18px + var(--sb)) 8px}
 .s-side>.s-dock[data-kind=turn]>*,.s-side>.s-dock[data-kind=card]>*{overflow:visible}
 .s-side>.s-scrim{display:none}.s-side .s-turn{grid-template-columns:minmax(0,1fr)}.s-side .s-tape h2{max-width:216px}.s-side .s-swap{grid-template-columns:repeat(2,minmax(0,1fr));max-height:136px}.s-side .full .s-stand{display:none}.s-side .s-links{flex-wrap:wrap}.s-side .s-lobby>.s-note{display:none}.s-side .s-players,.s-side .s-players.more{flex-wrap:nowrap;max-height:58px;padding-bottom:5px;-webkit-mask:none;mask:none}.s-side .s-players li{min-width:0;max-width:172px}.s-side .s-roster{display:flex;align-items:center;gap:7px}.s-side .s-players{min-width:0}.s-side .s-more{position:static;flex:none}
-.s-side[data-scene=lobby]>.s-top{right:calc(min(46%,400px) + var(--sr))}.s-side .s-win>.s-note,.s-side .s-hint{display:none}.s-side .s-win{gap:6px}.s-side .s-awards{order:9;margin-top:4px}.s-side .s-block{min-height:56px!important}.s-side .s-podium .s-stand .cup{width:32px;height:40px}.s-side .s-edit{gap:5px;padding-top:4px}.s-side .s-look{min-height:88px}.s-side .s-look .cup{height:52px}.s-side .s-chips{min-height:104px;padding-block:8px 5px}.s-side .s-chips.swatches{grid-template-rows:repeat(2,44px);min-height:0;padding-block:4px 3px}.s-side .s-dots.off{display:none}.s-side .s-swatch{height:44px}.s-side .s-credit{position:static;height:auto}
-.s-side .s-sheet{max-width:640px}.s-side .s-finder{bottom:20px;right:130px}.s-side .s-photo-bar{left:auto;top:0;grid-template-columns:auto;grid-auto-rows:auto;align-content:center;justify-items:center;padding:12px 20px;background:none}.s-side .s-photo-bar .s-hint{max-width:90px}
+.s-side[data-scene=lobby]>.s-top{right:calc(min(46%,400px) + var(--sr))}.s-side .s-win>.s-note,.s-side .s-hint{display:none}.s-side .s-win{gap:6px}.s-side .s-awards{order:9;margin-top:4px}.s-side .s-block{min-height:56px!important}.s-side .s-podium .s-stand .cup{width:32px;height:40px}.s-side .s-edit{gap:5px;padding-top:4px}.s-side .s-look{min-height:88px}.s-side .s-chips{min-height:104px;padding-block:8px 5px}.s-side .s-chips.swatches{grid-template:repeat(2,48px)/none;grid-auto-flow:column;grid-auto-columns:calc(100%/6);gap:2px 0;margin:0;overflow-x:auto;min-height:0;padding-block:4px 3px}.s-side .s-dots.off{display:none}.s-side .s-swatch{height:48px;scroll-snap-align:start}.s-side .s-credit{position:static;height:auto}
+.s-side[data-scene=play]>.s-plaques{bottom:calc(12px + var(--sb));right:calc(310px + var(--sr))}.s-side .s-sheet{max-width:640px}.s-side .s-finder{bottom:20px;right:130px}.s-side .s-photo-bar{left:auto;top:0;grid-template-columns:auto;grid-auto-rows:auto;align-content:center;justify-items:center;padding:12px 20px;background:none}.s-side .s-photo-bar .s-hint{max-width:90px}
 @media (prefers-reduced-motion:reduce){.sendy *,.sendy *::before,.sendy *::after{animation-duration:.01ms!important;animation-delay:0s!important;animation-iteration-count:1!important;transition-duration:.01ms!important;transition-delay:0s!important}.s-flash.go{animation:none}.s-wipe{animation:s-fade .16s!important;animation-duration:.16s!important}}
 .s-calm .s-dock.in>*,.s-calm .s-toast,.s-calm .s-plaque,.s-calm .s-sheet.in,.s-calm .s-podium li,.s-calm .s-players li.new,.s-calm .s-count{animation-name:s-fade!important;animation-duration:.16s!important;animation-delay:0s!important;animation-iteration-count:1!important}
 .s-calm .s-dock.hold>*{animation-delay:.34s!important}.s-calm .s-flash.go{animation:none}.s-calm .s-wipe i,.s-calm .s-wipe b{transition-duration:.12s;transition-delay:0s}

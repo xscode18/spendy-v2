@@ -3,12 +3,12 @@
 import * as THREE from 'three';
 import * as T from '../../textures.js';
 import { tex } from '../assets.js';
-import { FLOOR_Y, V, softBox, at, merge, tint, rng } from '../common.js';
+import { FLOOR_Y, FRONT, V, softBox, at, merge, tint, rng } from '../common.js';
 import { kit, beam, post, ground } from './kit.js';
 
 export const ROOFTOP_LIGHT = {
   sun: [['#ffe4bc', 3.5], ['#ffdfb8', 3.1], ['#f6d8c4', 1.8], ['#a9b0ff', 0.5]], sky: [['#8ea6ea', 1.2], ['#7f98e6', 1.1], ['#667ce2', 0.9], ['#4756dc', 0.46]], ground: ['#5a4e50', '#4a4450', '#343050', '#241f56'],
-  env: [0.5, 0.46, 0.36, 0.18], bulb: [0.45, 0.58, 0.85, 1.2], spill: [[['#ff2f92', 1.9], ['#ff2c94', 2.1], ['#ff2a98', 2.2], ['#ff289c', 2.0]], [['#19bfff', 1.5], ['#18bbff', 1.7], ['#16b4ff', 1.9], ['#14aaff', 1.8]]], wet: 1, expose: [1.14, 1.18, 1.22, 1.26], rim: [['#ffac8c', 1.0], ['#e79ab8', 1.0], ['#a08eff', 1.1], ['#7f8cff', 1.1]],
+  env: [0.5, 0.46, 0.36, 0.18], bulb: [0.45, 0.58, 0.85, 1.2], spill: [[['#ff2f92', 1.9], ['#ff2c94', 2.1], ['#ff2a98', 2.2], ['#ff289c', 2.0]], [['#19bfff', 1.5], ['#18bbff', 1.7], ['#16b4ff', 1.9], ['#14aaff', 1.8]]], wet: 1, cream: 0.78, expose: [1.14, 1.18, 1.22, 1.26], rim: [['#ffac8c', 1.0], ['#e79ab8', 1.0], ['#a08eff', 1.1], ['#7f8cff', 1.1]],
   dir: [[-0.56, 0.8, 0.3], [-0.52, 0.82, 0.3], [-0.46, 0.84, 0.3], [-0.4, 0.86, 0.3]], haze: ['#7d5468', '#5f4668', '#3b3560', '#232853'], skyK: [0.85, 0.62, 0.42, 0.2], zenith: ['#2f3a86', '#212b70', '#131b4c', '#080d28'], tex: 'sky_roof', yaw: -0.12,
 };
 const ROOF_Y = FLOOR_Y - 0.5, PZ0 = -27, TOP = 1.5;
@@ -35,7 +35,7 @@ export function createRooftop(scene, { quality }) {
   for (const [w, d, x, z] of [[24.4, 0.34, 0, -20.5], [24.4, 0.34, 0, 16.3], [0.34, 36.6, -12.1, -2.1], [0.34, 36.6, 12.1, -2.1]]) trim.push(tint(beam(w, 0.62, d, x, FLOOR_Y - 0.26, z, 0, 0, 0, 5), '#8f8275'));
   const roofM = mat({ ...surf('roof', 1.6), color: '#a6a3b4' }, { key: 'tar', ground: true, wet: true, norm: wetN, rough: 'roughnessFactor = mix(roughnessFactor * .86, .05, gWet);',
     color: '{ vec2 p = vWP.xz; float big = fbm(p * .07), w = fbm(p * .13 + 11.) + (big - .5) * .35; gWet = smoothstep(.53, .6, w); diffuseColor.rgb *= mix(.75, 1.2, big) * mix(1., .4, smoothstep(.44, .56, w)); float s = abs(fract(p.x / 6.6 + .5) - .5) * 6.6; diffuseColor.rgb *= mix(.45, 1., smoothstep(.03, .12, abs(s - .16))) * mix(1.12, 1., step(.16, s)); gK *= mix(.3, 1., smoothstep(0., 5., p.y + 27.)) * mix(.35, 1., smoothstep(0., 1.6, max(abs(p.x) - 12.2, max(p.y - 16.4, -20.6 - p.y)))); }' });
-  add(ground(-34, 34, PZ0, 42, ROOF_Y, 8), roofM, { recv: false });
+  add(ground(-34, 34, PZ0, FRONT, ROOF_Y, 8), roofM, { recv: false });
   /* parapet and stairwell */
   const wallUV = (g, k = 7) => { const p = g.attributes.position, n = g.attributes.normal, u = g.attributes.uv; for (let i = 0; i < p.count; i++) u.setXY(i, (Math.abs(n.getX(i)) > 0.5 ? p.getZ(i) : p.getX(i)) / k, p.getY(i) / k); return g; }, box = (w, h, d, x, y, z) => at(new THREE.BoxGeometry(w, h, d), x, y + h / 2, z);
   const brickM = mat({ ...surf('brick', 1.5) }, { key: 'brick', color: '{ float a = vWP.x + vWP.z, y = vWP.y; float s = fbm(vec2(a * .22, y * .1)); diffuseColor.rgb *= mix(.55, 1.12, s) * mix(.42, 1., smoothstep(-5.5, -1.5, y)); float drip = smoothstep(.55, .8, n2(vec2(a * 1.3, y * .06))) * smoothstep(-3., 1.5, y); diffuseColor.rgb *= 1. - drip * .45; float eff = smoothstep(.6, .85, fbm(vec2(a, y) * .5 + 4.)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.46, .42, .4), eff * .35); }' });
@@ -68,7 +68,7 @@ export function createRooftop(scene, { quality }) {
   { const wood = [], tx = 9.6, tz = -43; for (let i = 0; i < 22; i++) { const a = (i / 22) * Math.PI * 2; wood.push(tint(beam(0.84, 6.4, 0.2, tx + Math.sin(a) * 2.8, 5.4, tz + Math.cos(a) * 2.8, 0, a, 0, 4), new THREE.Color().setHSL(0.06, 0.3, 0.3 + R() * 0.16))); } wood.push(tint(at(new THREE.ConeGeometry(3.5, 2.5, 22), tx, 9.8, tz), '#5b4a52')); for (const [a, b] of [[-1.9, -1.9], [1.9, -1.9], [-1.9, 1.9], [1.9, 1.9]]) wood.push(tint(beam(0.36, 12, 0.36, tx + a, -3.8, tz + b), '#4b3f48')); for (const s of [-1, 1]) wood.push(tint(beam(5.4, 0.22, 0.2, tx, -1.6, tz + 1.9, 0, 0, s * 0.62), '#4b3f48'));
     for (const x of [-10.2, -7.55, -4.9]) wood.push(tint(beam(0.2, 15.2, 0.2, x, -1.1, -45.4), '#30303e')); for (const y of [0.4, 4.2]) wood.push(tint(beam(6.2, 0.18, 0.18, -7.55, y, -45.4), '#30303e')); for (const x of [-9.0, -6.1]) wood.push(tint(beam(0.14, 4.9, 0.14, x, 2.3, -45.4, 0, 0, x < -8 ? 0.68 : -0.68), '#30303e')); wood.push(...bits.map((g) => tint(g, '#2a2c46')), ...trim); add(merge(wood), mat({ ...surf('deck', 1), vertexColors: true }, { key: 'wood' }), { recv: true });
     const bands = [3.2, 5.4, 7.4].map((y) => at(new THREE.TorusGeometry(2.92, 0.07, 5, 28), tx, y, tz, Math.PI / 2)); add(merge(bands), mat({ color: '#3a3d4c', roughness: 0.5, metalness: 0.5 }, { key: 'band' })); }
-  const signM = new THREE.MeshBasicMaterial({ map: neon() }), beacon = new THREE.MeshBasicMaterial({ color: '#ff2a2a' }), glass = new THREE.MeshBasicMaterial({ color: '#ffd9a0' }); add(at(new THREE.PlaneGeometry(6.4, 3.2), -7.55, 4.6, -45.1), signM, { recv: false });
+  const signM = new THREE.MeshBasicMaterial({ map: neon() }), beacon = new THREE.MeshBasicMaterial({ color: '#ff2a2a' }), glass = new THREE.MeshBasicMaterial({ color: '#ffd9a0' }); add(at(new THREE.PlaneGeometry(5.3, 2.65), -7.86, 4.6, -45.1), signM, { recv: false });
   add(merge([[-20, 30.5, -96], [14, 26, -92], [3.4, 19, -75]].map(([x, y, z]) => at(new THREE.SphereGeometry(0.34, 8, 6), x, y, z))), beacon, { recv: false }); add(at(new THREE.SphereGeometry(0.42, 14, 10), -10.9, ROOF_Y + 9.9, -17.1, 0, 0, 0, [1, 1.2, 1]), glass, { recv: false });
   /* string lights on four poles */
   // Two poles by the deck and hooks on the stairwell and parapet. Nothing hangs in front of z = -16, where the camera swings.

@@ -28,6 +28,17 @@ export function skateboard(x, y, z, lean = 0.2) {
   const place = (h) => at(h, x, y + 2.62 * Math.cos(lean), z, -Math.PI / 2 - lean); return { painted: soft.map(place), metal: hard.map((h) => tint(place(h), '#c6cbd2')) };
 }
 
+/* ----- the ice box: enamelled steel with a pressed cream band, a cream lid and nickel fittings. The boombox stands on it (top at 2.1) ----- */
+export function cooler(x, y, z, turn = 0) {
+  const W = 3.7, D = 2.3, place = (g) => at(g, x, y, z, 0, turn), soft = [], hard = [], box = (w, h, d, r, h0, c) => soft.push(tint(at(softBox(w, h, d, r, 1, 3), 0, h0 + h / 2, 0), c));
+  box(W - 0.24, 0.14, D - 0.24, 0.05, 0, '#22181c'); box(W, 1.6, D, 0.17, 0.08, '#1c3f9c'); box(W + 0.05, 0.3, D + 0.05, 0.1, 0.86, '#efe3cb'); box(W - 0.06, 0.09, D - 0.06, 0.03, 1.63, '#0d1a40'); box(W + 0.14, 0.4, D + 0.14, 0.15, 1.7, '#f1e7d3');
+  { const s = new THREE.Shape(); for (let i = 0; i < 10; i++) { const a = Math.PI / 2 + (i * Math.PI) / 5, r = i % 2 ? 0.13 : 0.31; s[i ? 'lineTo' : 'moveTo'](Math.cos(a) * r, Math.sin(a) * r); } s.closePath(); soft.push(tint(at(new THREE.ExtrudeGeometry(s, { depth: 0.04, bevelEnabled: false }), 0, 0.46, D / 2 - 0.01), '#efe3cb')); } // a pressed star under the latch
+  hard.push(at(softBox(0.46, 0.5, 0.1, 0.04), 0, 1.7, D / 2 + 0.08), at(softBox(0.24, 0.62, 0.1, 0.04), 0, 1.6, D / 2 + 0.15), at(new THREE.CylinderGeometry(0.07, 0.07, 0.56, 10), 0, 1.92, D / 2 + 0.12, 0, 0, Math.PI / 2)); // latch
+  hard.push(at(new THREE.CylinderGeometry(0.1, 0.1, 0.16, 10), W / 2 - 0.42, 0.3, D / 2 + 0.06, Math.PI / 2), at(new THREE.CylinderGeometry(0.16, 0.16, 0.05, 12), W / 2 - 0.42, 0.3, D / 2 + 0.14, Math.PI / 2)); // drain
+  for (const s of [-1, 1]) { hard.push(tube([V(s * (W / 2 + 0.03), 1.3, -0.62), V(s * (W / 2 + 0.2), 1.12, -0.6), V(s * (W / 2 + 0.26), 0.86, -0.5), V(s * (W / 2 + 0.27), 0.82, 0), V(s * (W / 2 + 0.26), 0.86, 0.5), V(s * (W / 2 + 0.2), 1.12, 0.6), V(s * (W / 2 + 0.03), 1.3, 0.62)], 0.055, 18, 7)); for (const q of [-1, 1]) hard.push(at(softBox(0.1, 0.3, 0.26, 0.04), s * (W / 2 + 0.03), 1.32, q * 0.62), at(softBox(0.24, 0.24, 0.24, 0.05), s * (W / 2 - 0.08), 0.16, q * (D / 2 - 0.08))); }
+  return { painted: soft.map(place), metal: hard.map((g) => tint(place(g), '#c9ccd0')) };
+}
+
 /* ----- kettle grill on the patio ----- */
 export function grill(x, y, z, s = 1) {
   const bowl = lathe([[0, -1.18], [0.5, -1.12], [0.98, -0.82], [1.26, -0.4], [1.36, 0], [1.4, 0.03], [1.36, 0.06]], 30), lid = lathe([[1.42, 0.08], [1.4, 0.16], [1.28, 0.56], [0.98, 0.94], [0.52, 1.18], [0, 1.26]], 30), q = [tint(bowl, '#7d1826'), tint(at(lid, 0.34, 0.1, 0, 0, 0, -0.2), '#8f1c2b')], m = [];

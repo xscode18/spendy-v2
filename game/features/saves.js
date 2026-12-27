@@ -43,7 +43,7 @@ export function cleanPrefs(raw, calm = false) {
   const p = isObj(raw) ? raw : {}, set = typeof p.shake === 'boolean' && (p.shake === false || p.shakeSet === true);
   return {
     sound: typeof p.sound === 'boolean' ? p.sound : true, shake: set ? p.shake : !calm, shakeSet: set,
-    music: level(p.music, 0.6), fx: level(p.fx, 0.9), haptics: level(p.haptics, 0.8),
+    music: level(p.music, 0.6), fx: level(p.fx, 0.9), haptics: level(p.haptics, 0.8), tilt: p.tilt === true,
     theme: THEMES.some((t) => t.id === p.theme) ? p.theme : 'pool', tier: ['low', 'medium', 'high', 'ultra'].includes(p.tier) ? p.tier : undefined, die: DICE.some(([d]) => d === p.die) ? p.die : 'classic',
     dares: cleanList(p.dares), rules: cleanList(p.rules), seen: p.seen === true,
   };

@@ -101,9 +101,9 @@ export const PANE = { rough: 0.2, cast: false, color: 'diffuseColor.rgb = vec3(.
 // Timber, posts and rails with scan-friendly UVs.
 export const beam = (w, h, d, x, y, z, rx = 0, ry = 0, rz = 0, uv = 4) => at(softBox(w, h, d, Math.min(w, h, d) * 0.18, uv, 1), x, y, z, rx, ry, rz);
 export const post = (r, h, x, y, z, seg = 9) => at(new THREE.CylinderGeometry(r * 0.94, r, h, seg), x, y + h / 2, z);
-// Plane on the ground with UVs in world units, optionally shaped by height(x, z).
-export function ground(x0, x1, z0, z1, y, uv, nx = 1, nz = 1, height) {
-  const g = new THREE.PlaneGeometry(x1 - x0, z1 - z0, nx, nz); g.rotateX(-Math.PI / 2); g.translate((x0 + x1) / 2, y, (z0 + z1) / 2); const p = g.attributes.position, q = g.attributes.uv; for (let i = 0; i < p.count; i++) { q.setXY(i, p.getX(i) / uv, p.getZ(i) / uv); if (height) p.setY(i, y + height(p.getX(i), p.getZ(i))); } if (height) g.computeVertexNormals(); return g;
+// Plane on the ground with UVs in world units, optionally shaped by height(x, z). `run` moves its front edge out to there, level, without another row.
+export function ground(x0, x1, z0, z1, y, uv, nx = 1, nz = 1, height, run) {
+  const g = new THREE.PlaneGeometry(x1 - x0, z1 - z0, nx, nz); g.rotateX(-Math.PI / 2); g.translate((x0 + x1) / 2, y, (z0 + z1) / 2); const p = g.attributes.position, q = g.attributes.uv; for (let i = 0; i < p.count; i++) { if (height) p.setY(i, y + height(p.getX(i), p.getZ(i))); if (run && p.getZ(i) > z1 - 0.01) p.setZ(i, run); q.setXY(i, p.getX(i) / uv, p.getZ(i) / uv); } if (height) g.computeVertexNormals(); return g;
 }
 // A heap or slab of snow: a box with fat rounded edges and a lazy surface.
 export function pillow(w, t, d, r, x, y, z, rx = 0, amp = 0.05, step = 0.9) {

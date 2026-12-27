@@ -7,7 +7,7 @@ Everything downloaded is CC0 (public domain) from [Poly Haven](https://polyhaven
 | `public/tex/sky_pool_front.webp` | [The Sky Is On Fire](https://polyhaven.com/a/the_sky_is_on_fire), 8K HDR | The 120 by 52 degrees facing the sunset, tone mapped with the same curve as `sky.webp`, clipped yellow brought back to pale gold, dithered, 2048 x 896, 38 KB |
 | `public/tex/sky.webp` | The same panorama | Built by `tools/build-textures.py`; used for the rest of the dome |
 | `mosaic`, `plaster`, `cracks`, `coping`, `patio`, `table` | See `docs/ASSETS.md` | Shared scans |
-| `public/mdl/` plastic_monobloc_chair_01, plastic_crate_02, boombox, rubber_duck_toy, lifebuoy, WetFloorSign_01, potted_plant_04, football | Poly Haven models of the same names | Shared, converted earlier |
+| `public/mdl/` plastic_monobloc_chair_01, boombox, rubber_duck_toy, lifebuoy, WetFloorSign_01, potted_plant_04, football | Poly Haven models of the same names | Shared, converted earlier |
 
 Built in code (`game/world/themes/pool-props.js`): garden hose, skateboard, kettle grill and smoke, pool lamps, moth, dry leaves, depth signs, chalk scoreboard, chalk and skate marks, painted floor shadows, lit windows. In `pool.js`: pool shell, ladder, fence, hedges, palms, houses, trees, string lights.
 

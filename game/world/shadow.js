@@ -11,6 +11,10 @@ const target = (n) => {
   const d = new THREE.DepthTexture(n, n, THREE.UnsignedShortType); d.compareFunction = THREE.LessEqualCompare; d.minFilter = d.magFilter = THREE.LinearFilter;
   return new THREE.WebGLRenderTarget(n, n, { format: THREE.RGFormat, type: THREE.UnsignedByteType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, generateMipmaps: false, depthTexture: d });
 };
+// three draws every shadow with one material and works out its shader again each time an instanced thing follows a plain one, many
+// times a frame. With one material for each of the three kinds that question is asked once.
+const DEPTH = [0, 1].map(() => new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }));
+const sortDepth = (o) => { if (o.isInstancedMesh && !o.customDepthMaterial && ![].concat(o.material).some((m) => m.alphaTest > 0 || m.alphaToCoverage)) o.customDepthMaterial = DEPTH[o.instanceColor ? 1 : 0]; };
 // Lets a simple shape throw the shadow of a detailed one. It is on no layer, so only the shadow map sees it.
 export function castBy(o, geo) {
   const s = o.isInstancedMesh ? new THREE.InstancedMesh(geo, o.material, o.count) : new THREE.Mesh(geo, o.material); o.castShadow = false; s.castShadow = true; s.frustumCulled = false; s.layers.disableAll();
@@ -25,7 +29,7 @@ export function createShadows(renderer, sun) {
   function home(o) { const u = o.userData; if (u.half === undefined) { const g = o.geometry, n = ((g.index ? g.index.count : g.attributes.position?.count) || 0) * (o.isInstancedMesh ? o.count || 1 : 1) + 12000; u.half = load[0] <= load[1] ? STILL : STILL2; load[u.half === STILL ? 0 : 1] += n; } return u.half; }
   // A set of models is spread all over the scene while the map covers the table, so a stand-in casts for the ones
   // whose shadow can land there.
-  function standIn(o) { const t = new THREE.InstancedMesh(o.geometry, o.material, o.count); t.layers.set(home(t)); t.castShadow = true; t.frustumCulled = false; t.userData.of = o; o.castShadow = o.userData.sieve = false; o.geometry.boundingSphere || o.geometry.computeBoundingSphere(); o.parent.add(t); sets.add(t); }
+  function standIn(o) { const t = new THREE.InstancedMesh(o.geometry, o.material, o.count); t.layers.set(home(t)); t.castShadow = true; t.frustumCulled = false; t.userData.of = o; sortDepth(t); o.castShadow = o.userData.sieve = false; o.geometry.boundingSphere || o.geometry.computeBoundingSphere(); o.parent.add(t); sets.add(t); }
   function strain(scene) {
     if (!sets.size) return; sun.shadow.updateMatrices(sun); const f = sun.shadow.getFrustum();
     for (const t of sets) { let top = t; while (top.parent) top = top.parent; if (top !== scene) { sets.delete(t); continue; } const o = t.userData.of; let k = 0; for (let i = 0; i < o.count; i++) { o.getMatrixAt(i, M4); ball.copy(o.geometry.boundingSphere).applyMatrix4(M4).applyMatrix4(o.matrixWorld); if (f.intersectsSphere(ball)) t.setMatrixAt(k++, M4); } t.count = k; t.instanceMatrix.needsUpdate = true; }
@@ -36,7 +40,7 @@ export function createShadows(renderer, sun) {
     if (!o.visible) return; if (o.userData.of) { stillSum += o.id; return; } if (o.userData.sieve && o.castShadow) standIn(o);
     if (o.castShadow && (o.isMesh || o.isInstancedMesh) && !(coarse && tiny(o))) {
       let e = o.userData.shadow; const a = o.matrixWorld.elements;
-      if (!e) { e = o.userData.shadow = { m: new Float32Array(16), v: -1, n: 0, moving: false, quiet: 0 }; e.m.set(a); e.v = o.isInstancedMesh ? o.instanceMatrix.version : 0; e.n = o.count || 0; o.layers.enable(home(o)); }
+      if (!e) { e = o.userData.shadow = { m: new Float32Array(16), v: -1, n: 0, moving: false, quiet: 0 }; e.m.set(a); e.v = o.isInstancedMesh ? o.instanceMatrix.version : 0; e.n = o.count || 0; o.layers.enable(home(o)); sortDepth(o); }
       let d = 0; for (let i = 0; i < 16; i++) { const q = Math.abs(a[i] - e.m[i]); if (q > d) d = q; }
       // Instances that sway a little (batch.js) are measured, so breathing does not redraw the map every frame.
       if (o.isInstancedMesh && (o.instanceMatrix.version !== e.v || o.count !== e.n)) { if (!o.userData.paced || o.count !== e.n || !e.im) d = 1; else { const q = o.instanceMatrix.array, w = e.im; for (let i = 0, n = o.count * 16; i < n; i++) { const x = Math.abs(q[i] - w[i]); if (x > d) d = x; } } }

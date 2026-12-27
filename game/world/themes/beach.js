@@ -3,12 +3,12 @@
 import * as THREE from 'three';
 import * as T from '../../textures.js';
 import { U } from '../shade.js';
-import { FLOOR_Y, V, softBox, at, merge, tint, rng, smooth } from '../common.js';
+import { FLOOR_Y, FRONT, V, softBox, at, merge, tint, rng, smooth } from '../common.js';
 import { kit, beam, post, ground, PANE } from './kit.js';
 
 export const BEACH_LIGHT = {
   sun: [['#ffd7a4', 4.6], ['#ffce98', 4.2], ['#ffb27a', 2.7], ['#ff9458', 0.95]], sky: [['#96b4ec', 1.4], ['#82a0e8', 1.3], ['#6478e6', 1.0], ['#4058de', 0.46]], ground: ['#8a6a54', '#6e5660', '#54487a', '#2c3078'],
-  env: [0.5, 0.45, 0.34, 0.15], bulb: [0.42, 0.56, 0.85, 1.2], spill: [[['#5566e8', 0.7], ['#4c5ee4', 0.75], ['#4056dc', 0.8], ['#344cdc', 0.8]], [['#ff7a22', 1.7], ['#ff7220', 2.0], ['#ff661a', 2.0], ['#ff5c14', 1.8]]], cover: ['#cfab7c', 0.96, 0.96], expose: [1.12, 1.16, 1.2, 1.26], rim: [['#ffb08a', 1.0], ['#f59c84', 1.0], ['#b58ad8', 1.0], ['#9db4f5', 1.0]],
+  env: [0.5, 0.45, 0.34, 0.15], bulb: [0.42, 0.56, 0.85, 1.2], spill: [[['#5566e8', 0.42], ['#4c5ee4', 0.46], ['#4056dc', 0.52], ['#344cdc', 0.6]], [['#ff7a22', 1.7], ['#ff7220', 2.0], ['#ff661a', 2.0], ['#ff5c14', 1.8]]], cover: ['#dac199', 0.96, 0.96], cream: 0.72, expose: [1.12, 1.16, 1.2, 1.26], rim: [['#ffb08a', 1.0], ['#f59c84', 1.0], ['#b58ad8', 1.0], ['#9db4f5', 1.0]],
   dir: [[0.88, 0.42, 0.3], [0.89, 0.4, 0.28], [0.9, 0.4, 0.26], [0.9, 0.42, 0.24]], haze: ['#8c4650', '#6e3f5a', '#3f3868', '#1b2654'], skyK: [0.46, 0.36, 0.25, 0.14], zenith: ['#27397e', '#1f2f70', '#152054', '#0a1338'], tex: 'sky_beach', yaw: 0.1,
 };
 const PIER = [[17.0, 4.2, -44], [20.2, 4.4, -55], [22, 4.6, -66]]; // off to the right: end on, right behind the beacon, it was a brown box
@@ -30,7 +30,7 @@ export function createBeach(scene, { quality }) {
       float run = sin(uWind * .42) * 1.3 + sin(uWind * .23 + p.x * .12) * .9 + (n2(vec2(p.x * .35, uWind * .12)) - .5) * 1.8; float dz = p.y - uShore - run; wetS = smoothstep(9.5, 1.5, p.y - uShore + (b - .5) * 3.); diffuseColor.rgb *= mix(vec3(1.), vec3(.40, .38, .42), wetS); gWet = wetS * .5; float line = smoothstep(.5, .1, abs(p.y - uShore - 5.2 - (n2(vec2(p.x * .3, 3.)) - .5) * 2.6)) * step(.42, n2(p * 1.9)); diffuseColor.rgb *= 1. - line * .5;
       vec2 f = p - vec2(${FIRE[0].toFixed(1)}, ${FIRE[2].toFixed(1)}); gF *= mix(.16, 1.1, exp(-dot(f, f) * .0042)); float ash = smoothstep(6.4, 3.2, length(f) + (b - .5) * 2.4); diffuseColor.rgb *= mix(vec3(1.), vec3(.42, .38, .38), ash * .8); }`,
     rough: 'roughnessFactor = mix(.96, .22, wetS);', norm: 'normal = normalize(mix(normal, nonPerturbedNormal, wetS * .8));' });
-  add(ground(-62, 62, -40, 44, FLOOR_Y, 11, 62, 42, dune), sandM, { recv: false });
+  add(ground(-62, 62, -40, 44, FLOOR_Y, 11, 62, 42, dune, FRONT), sandM, { recv: false });
   /* sea: rises gently so its far edge meets the horizon of the photographed sky */
   const sea = new THREE.PlaneGeometry(230, 1, 40, 60); { const p = sea.attributes.position; for (let i = 0; i < p.count; i++) { const k = 0.5 - p.getY(i), z = SHORE + 5 - k * k * 80 - k * 2; p.setXYZ(i, p.getX(i) * (0.55 + 0.45 * k), SEA_Y + smooth(0, 1, (SHORE - z) / 78) * 6.4 + Math.max(0, SHORE - z) * 0.001, z); } sea.computeVertexNormals(); const n = sea.attributes.normal; for (let i = 0; i < n.count; i++) n.setXYZ(i, 0, 1, 0); }
   const seaM = new THREE.ShaderMaterial({ transparent: true, side: THREE.DoubleSide, uniforms: { ...K.u, time: K.clock, haze: U.uHaze, deep: { value: new THREE.Color('#0d2743') }, sky: { value: new THREE.Color('#4a6296') }, glint: { value: new THREE.Color('#ff9a62') }, shore: { value: SHORE }, moon: { value: 0 } }, vertexShader: 'varying vec3 w; void main(){ w = position; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.); }',
@@ -38,15 +38,17 @@ export function createBeach(scene, { quality }) {
       float lace(vec2 x){ vec2 i = floor(x), f = fract(x); float m = 1.; for (int a = -1; a < 2; a++) for (int b = -1; b < 2; b++) { vec2 g = vec2(float(a), float(b)), o = vec2(h1(i + g), h1(i + g + 31.7)); m = min(m, length(g + o - f)); } return m; }
       void main(){ vec2 p = w.xz; float far = clamp((shore - p.y) / 78., 0., 1.); vec2 q = vec2(p.x * .22, p.y * (.62 + far * .5)); float s = 1. / (1. + far * 5.);
         float a = fbm(q + vec2(time * .10, time * .34)), b = fbm(q * 2.3 + vec2(-time * .16, time * .5) + 5.), h = a * .65 + b * .35; vec2 nn = vec2(fbm(q * 1.7 + vec2(.35, time * .4)) - a, h - fbm(q + vec2(0., .4) + vec2(time * .10, time * .34)));
-        vec3 v = normalize(cameraPosition - w), N = normalize(vec3(nn.x * 1.6, 1., nn.y * 2.8)); float fr = .03 + .97 * pow(1. - max(dot(v, N), 0.), 4.2); vec3 r = reflect(-v, N);
-        vec3 refl = mix(mix(haze * .95, sky, smoothstep(.02, .34, r.y)), sky * .55, smoothstep(.3, .9, r.y)); vec3 c = mix(deep * (.55 + h * .75), refl, clamp(fr * .8 + .05, 0., .62));
-        float path = exp(-pow((p.x - 6. * moon) / (5. + far * 15.), 2.)); c += glint * path * smoothstep(.60, .74, h + far * .06) * (.5 + far * 1.3);
-        c += uLampC[0] * exp(-pow((p.x - 8.5) / 6., 2.)) * smoothstep(.5, .7, h) * .06 * (1. - smoothstep(0., .4, far));
+        vec3 v = normalize(cameraPosition - w); float top = smoothstep(.36, .50, v.y); vec3 N = normalize(vec3(nn.x * 1.6, 1., nn.y * 2.8)); float fr = .03 + .97 * pow(1. - max(dot(v, N), 0.), 4.2); vec3 r = reflect(-v, N);
+        vec3 refl = mix(mix(haze * .95, sky, smoothstep(.02, .34, r.y)), sky * .55, smoothstep(.3, .9, r.y));
+        // Looked down on, water is one deep colour that clears towards the sand. The sunset, the glitter and the wide sheets of foam belong to the level view.
+        float near = smoothstep(24., 1., shore + 2. - p.y), day = 1. - .62 * moon; vec3 sea = mix(vec3(.010, .042, .088), vec3(.030, .105, .125), near) * (.72 + h * .6) * day; refl = mix(refl, sky * .42, top); vec3 c = mix(deep * (.55 + h * .75), refl, clamp(fr * .8 + .05, 0., .62)); c = mix(c, sea + refl * fr * .5, top);
+        float path = exp(-pow((p.x - 6. * moon) / (5. + far * 15.), 2.)); c += glint * path * smoothstep(.60, .74, h + far * .06) * (.5 + far * 1.3) * (1. - .85 * top);
+        c += uLampC[0] * exp(-pow((p.x - 8.5) / 6., 2.)) * smoothstep(.5, .7, h) * .06 * (1. - smoothstep(0., .4, far)) * (1. - .8 * top);
         // three slow rollers and the wash that runs up the sand: how much foam there is, then a lace of bubbles
         float amt = 0.; for (int i = 0; i < 3; i++) { float k = fract(time * .045 + float(i) / 3.), z = shore - 19. * (1. - k) * (1. - k) + 1.2; float wob = (n2(vec2(p.x * .16 + float(i) * 9., time * .1)) - .5) * 3.4 * (1.2 - k); float d = p.y - z - wob; float crest = smoothstep(-3. - k * 3.4, .1, d) * smoothstep(.6, .1, d); amt = max(amt, crest * crest * smoothstep(0., .4, k) * mix(.55, 1.05, n2(vec2(p.x * .3 + float(i) * 5., 2.)))); }
         float run = sin(time * .42) * 1.3 + sin(time * .23 + p.x * .12) * .9 + (n2(vec2(p.x * .35, time * .12)) - .5) * 1.8, e = p.y - shore - 1.4 - run; amt = max(amt, smoothstep(-5.5, 0., e) * mix(.42, .8, smoothstep(-.9, 0., e))); float foam = 0.;
-        if (amt > .02) { vec2 wp = p + vec2(n2(p * .9 + time * .07), n2(p.yx * .9 - time * .06)) * 1.5; float cell = lace(wp * .95) * .55 + lace(wp * 2.3 + 4.) * .3 + lace(wp * 5.1) * .15; foam = smoothstep(.74 - amt * .74, .98 - amt * .74, cell); }
-        c = mix(c, (sky * 1.15 + haze * .28 + uLampC[0] * exp(-pow((p.x - 12.) / 10., 2.)) * .05) * 1.15, foam * .86); float al = smoothstep(.02, -.25, e); c = mix(c, haze * .9, smoothstep(.62, 1., far) * .75); gl_FragColor = vec4(c, al);
+        amt = mix(amt, min(amt * .5, .31), top); if (amt > .02) { vec2 wp = p + vec2(n2(p * .9 + time * .07), n2(p.yx * .9 - time * .06)) * 1.5; float cell = lace(wp * .95) * .55 + lace(wp * 2.3 + 4.) * .3 + lace(wp * 5.1) * .15; foam = smoothstep(.74 - amt * .74, .98 - amt * .74, cell); }
+        c = mix(c, (sky * 1.15 + haze * .28 + uLampC[0] * exp(-pow((p.x - 12.) / 10., 2.)) * .05) * 1.15, foam * mix(.86, .45, top)); float al = smoothstep(.02, -.25, e); c = mix(c, haze * .9, smoothstep(.62, 1., far) * .75); gl_FragColor = vec4(c, al);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }` });
@@ -70,7 +72,7 @@ export function createBeach(scene, { quality }) {
   add(merge([at(surfG(), -7.2, FLOOR_Y - 0.9, -18.6, -0.1, 0.3, 0.07), at(surfG(), -10.6, FLOOR_Y - 1, -19.6, -0.12, 0.42, -0.06, [0.94, 0.9, 1])]), mat({ map: board(), roughness: 0.28 }, { key: 'surf' }), { cast: true });
   { const g = new THREE.PlaneGeometry(5, 9.5, 14, 26), p = g.attributes.position; g.rotateX(-Math.PI / 2); for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i); p.setY(i, 0.09 + 0.07 * Math.sin(x * 2.2 + z * 0.9) + 0.06 * Math.sin(z * 2.7 - x) + (z > 4 ? (z - 4) * 0.22 : 0)); } g.computeVertexNormals(); at(g, 9.4, FLOOR_Y + 0.05, 6.4, 0, -0.35); for (let i = 0; i < p.count; i++) p.setY(i, p.getY(i) + dune(p.getX(i), p.getZ(i))); g.computeVertexNormals(); add(g, mat({ map: towel(), roughness: 1, side: THREE.DoubleSide }, { key: 'towel' })); }
   /* string lights on driftwood poles */
-  const poles = [V(-10.8, 9.8, -20.5), V(10.4, 10.4, -21), V(-16.5, 8.4, -28), V(17, 8.6, -28)], L = K.strings([[poles[0], poles[1], 3.0, 11], [poles[0], poles[3], 3.4, 11], [poles[1], poles[2], 3.4, 11]]), wood = [];
+  const poles = [V(-12.9, 9.8, -22.2), V(10.4, 10.4, -21), V(-16.5, 8.4, -28), V(17, 8.6, -28)], L = K.strings([[poles[0], poles[1], 3.0, 11], [poles[0], poles[3], 3.4, 11], [poles[1], poles[2], 3.4, 11]]), wood = [];
   for (const p of poles) { const h = p.y - FLOOR_Y + 1, g = new THREE.CylinderGeometry(0.16, 0.27, h, 8, 8), q = g.attributes.position; for (let i = 0; i < q.count; i++) q.setX(i, q.getX(i) + Math.sin(q.getY(i) * 0.55 + p.x) * 0.16); g.computeVertexNormals(); wood.push(tint(at(g, p.x, FLOOR_Y - 0.6 + h / 2, p.z), '#8f7b6a')); }
   // the beacon's three legs, its iron basket and the logs in it
   { const [bx, by, bz] = BEACON; for (let i = 0; i < 3; i++) { const a = i * 2.094 + 0.5, foot = V(bx + Math.sin(a) * 1.7, FLOOR_Y + dune(bx, bz) - 0.4, bz + Math.cos(a) * 1.7), top = V(bx - Math.sin(a) * 0.55, by + 0.3, bz - Math.cos(a) * 0.55), d = top.clone().sub(foot), g = new THREE.CylinderGeometry(0.13, 0.19, d.length(), 7); g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), d.clone().normalize())); wood.push(tint(g.translate((foot.x + top.x) / 2, (foot.y + top.y) / 2, (foot.z + top.z) / 2), '#7a6250')); }

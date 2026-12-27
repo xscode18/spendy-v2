@@ -1,4 +1,4 @@
-// Who stands where when cups share a tile. Every cup on the board has the same size; it only depends on how many are
+// Who stands where when cups share a tile. Nobody stands so far back that a lip covers the word on the tile behind. Every cup on the board has the same size; it only depends on how many are
 // playing. Whoever's turn it is always gets the marked spot, alone. The others stand in an arc along the back edge, half
 // on the tread, lip beside lip, so the number and the word stay clear. More than fit side by side are nested in piles,
 // like spare cups on a counter, with a small count beside them. A cup keeps its pile until it leaves, so the others only
@@ -9,7 +9,7 @@ import { V, tilePos } from './common.js';
 
 // The size for this many players, and how far apart two of them have to stand.
 export const cupSize = (n) => (n < 5 ? 1.05 : n < 9 ? 0.98 : 0.8); const LIP = 0.63;
-const ALONE = [0.35, -0.39], TURN = [0.37, -0.36], CROWD = 0.82; // CROWD: three or more on one tile are drawn a little smaller
+const ALONE = [0.35, -0.29], TURN = [0.37, -0.2], CROWD = 0.82, WAIT = 0.76; // CROWD: three or more on one tile are drawn a little smaller. WAIT: whoever stands beside the player whose turn it is, smaller again
 const ACROSS = [1, 0, 2], NEST = 0.16; // NEST: how far a cup stands out of the one it sits in
 
 export function createSeats({ scene, cups, stairs, turn, ctx }) {
@@ -38,17 +38,18 @@ export function createSeats({ scene, cups, stairs, turn, ctx }) {
     leave, settle, badges,
     // Writes the resting place into `out` and returns the resting size.
     home(c, out) {
-      if (c.sat !== c.tile) update(); const P = at(c.tile), n = P[0].length + P[1].length + P[2].length; tilePos(c.tile, out); out.y += stairs.tiles[c.tile].off; c.fan = 0;
-      const few = n > 2 ? CROWD : 1, size = cupSize(cups.size) * (ctx.snug || 1) * few, gap = LIP * cupSize(cups.size) * (cups.size > 8 ? 0.86 : 1) * few; if (n < 2) { out.x += ALONE[0]; out.z += ALONE[1]; return size; }
-      const own = P[0].length === 1 && P[0][0] === player() && !P[0][0].pass; if (own && c.slot === 0) { out.x += TURN[0]; out.z += TURN[1]; return size; }
+      if (c.sat !== c.tile) update(); const P = at(c.tile), n = P[0].length + P[1].length + P[2].length; tilePos(c.tile, out); out.y += stairs.tiles[c.tile].off; c.fan = 0; c.shared = n > 1;
+      const few = n > 2 ? CROWD : 1, size = cupSize(cups.size) * (ctx.snug || 1) * few, gap = LIP * cupSize(cups.size) * (cups.size > 8 ? 0.86 : 1) * few, base = cupSize(cups.size) * (ctx.snug || 1); if (n < 2) { out.x += ALONE[0]; out.z += ALONE[1]; return size; }
+      const own = P[0].length === 1 && P[0][0] === player() && !P[0][0].pass; if (own && c.slot === 0) { out.x += TURN[0]; out.z += TURN[1]; return base; } // full size and in front of the others
+      const s1 = own ? base * WAIT * (n > 3 ? 0.92 : 1) : size;
       let k = 0, m = 0; for (const s of ACROSS) { if (!P[s].length || (own && s === 0)) continue; if (s === c.slot) k = m; m++; } // Beside the player: one gap to the left, then another. By themselves: two abreast, a little to the right so the number shows, or three, with the middle one forward if they are too large to stand in one line.
-      let x, z = -0.42; if (own) x = TURN[0] - gap * (m - k); else if (m === 1) x = -0.22; else if (m === 2) x = (k - 0.5) * gap + 0.12; else { const w = Math.min(gap, 0.44); x = (k - 1) * w; if (k === 1) z += Math.sqrt(Math.max(0, gap * gap - w * w)); }
-      out.x += x; out.z += z; out.y += c.lvl * NEST * size; c.fan = own ? 0 : x * 0.5; return size;
+      let x, z = -0.37; if (own) { const w = LIP * base * (0.94 * WAIT + 0.06); x = TURN[0] - w * (m - k) - 0.02; z = -0.4; } else if (m === 1) x = -0.22; else if (m === 2) x = (k - 0.5) * gap + 0.12; else { const w = Math.min(gap, 0.44); x = (k - 1) * w; if (k === 1) z += Math.sqrt(Math.max(0, gap * gap - w * w)); }
+      out.x += x; out.z += z; out.y += c.lvl * NEST * s1; c.fan = own ? 0 : x * 0.5; return s1;
     },
     // After a whole table is put back at once, forget who came when.
     reset(i) { if (!piles.has(i)) return; piles.delete(i); for (const o of cups.values()) if (o.sat === i) { o.sat = null; o.over = null; } },
     step(hide, camera) {
-      let k = 0; if (!hide) for (const [i, P] of piles) { const n = P[0].length + P[1].length + P[2].length; if (n < 4 || k >= badges.length) continue; let still = 0; for (const p of P) for (const c of p) if (!c.busy) still++; if (still < 4) continue; const b = badges[k++]; if (b.material.map !== face(n)) { b.material.map = face(n); b.material.needsUpdate = true; } tilePos(i, q); b.position.set(q.x + 0.46, q.y + 0.17, q.z + 0.5); b.scale.setScalar(camera.position.distanceTo(b.position) * 0.028); b.visible = true; }
+      let k = 0; if (!hide) for (const [i, P] of piles) { const n = P[0].length + P[1].length + P[2].length; if (n < 4 || k >= badges.length) continue; let still = 0; for (const p of P) for (const c of p) if (!c.busy) still++; if (still < 4) continue; const b = badges[k++]; if (b.material.map !== face(n)) { b.material.map = face(n); b.material.needsUpdate = true; } tilePos(i, q); b.position.set(q.x - 0.6, q.y, q.z + 0.63); /* over the gap beside the tile, so no word loses a letter */ b.scale.setScalar(camera.position.distanceTo(b.position) * 0.0208); b.visible = true; }
       for (; k < badges.length; k++) badges[k].visible = false;
     },
   };

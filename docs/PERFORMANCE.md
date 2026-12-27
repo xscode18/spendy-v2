@@ -5,9 +5,9 @@ Measured 27 Dec 2026 on a 4-core machine with **no graphics chip** (software ren
 ## Against the targets (High)
 | | Target | At audit 2 | Now | |
 |---|---|---|---|---|
-| Draw calls, worst frame of a whole game, **16 dressed cups** | < 150 | 156 (beach) | **149** (beach, rooftop) | met, no room left |
-| Triangles, same | < 300,000 | 334,000 (cabin) | **294,000** (cabin), 262,000 or less elsewhere | met |
-| GPU memory, same | < 200 MB | 223 MB (pool, first seconds of a continued game) | **199.7 MB** (pool, win), 190 to 193 elsewhere | met, no room left, needs ASTC |
+| Draw calls, worst frame of a whole game, **16 dressed cups** | < 150 | 156 (beach) | **148** (pool, beach) | met, no room left |
+| Triangles, same | < 300,000 | 334,000 (cabin) | **295,000** (cabin), 267,000 or less elsewhere | met |
+| GPU memory, same | < 200 MB | 223 MB (pool, first seconds of a continued game) | **199.3 MB** (pool, win), 190 to 193 elsewhere | met, no room left, needs ASTC |
 | GPU memory while a photo is taken | < 200 MB | 343 MB | **183 MB**, the same as before the photo | met |
 | Download, whole site | < 15 MB | 10.1 MB | 10.1 MB, 4.7 of it only on Wi-Fi or when chosen | met |
 | Names can be typed in, 4G, processor slowed 4 times | < 4 s | 8.0 s | **2.0 s** | met here, no phone tested |
@@ -17,10 +17,10 @@ Measured 27 Dec 2026 on a 4-core machine with **no graphics chip** (software ren
 
 | Worst frame of a whole game | Calls | Triangles | GPU memory |
 |---|---|---|---|
-| High, pool, 16 dressed | 147 | 262,000 | 199.7 MB |
-| High, cabin, 16 dressed | 147 | 294,000 | 191.6 MB |
-| High, beach, 16 dressed | 149 | 235,000 | 190.3 MB |
-| High, rooftop, 16 dressed | 149 | 247,000 | 193.0 MB |
+| High, pool, 16 dressed | 148 | 267,000 | 199.3 MB |
+| High, cabin, 16 dressed | 141 | 295,000 | 191.7 MB |
+| High, beach, 16 dressed | 148 | 236,000 | 190.4 MB |
+| High, rooftop, 16 dressed | 145 | 248,000 | 193.1 MB |
 | High, pool, 5 plain cups | 120 | 206,000 | 188.6 MB |
 | Medium, pool, 16 dressed | 145 | 260,000 | 175.2 MB |
 | Low, pool, 16 dressed | 135 | 168,000 | 132.3 MB |
@@ -94,7 +94,7 @@ Four times slower is a stand-in, not a phone. The table itself is only about a s
 - **Shaders.** Each one works both for the canvas and for the HDR target (`toneMappingExposure` is 0 for a target, see `shade.js`), plain materials share programs, and everything a quality level changes is a number or a size. **71 to 73** live in the pool on every level, 82 to 89 in the other settings. None was built late in whole games on High (all four settings), Medium and Low. If someone starts a game within a second or two of the lobby appearing, the last few may still be on their way.
 - **Changing level during play** builds no shader. A phone that starts on Low and moves up to Medium used to build 52 to 56 at once (freezes of 0.7 and 0.2 s here); now the switch takes about 30 ms here, with no long task. Its canvas keeps its own antialiasing, so Medium reached this way uses 187 MB with 16 dressed cups instead of 158, until the next start, which begins on Medium.
 - **Frame loop.** Never above 60 frames a second on a 120 Hz screen (a 90 Hz one runs at 90). With no touch it drops to 30 after 8 s and 15 after 45 s, counted from when the game appears; the podium does so after 20 and 60 s (it used to stay at 60). Checked in the real loop: lobby 51 at first, then 30, then 15; podium 15 after a minute.
-- **Memory thrown away.** A quiet turn with 16 dressed cups creates and drops about 110 KB a frame (6.5 MB a second at 60 frames), a throw about 120 KB. Most of it is three.js handing numbers to shaders. Earlier figures of 12 to 16 KB a second were wrong: they left out everything already cleaned up. Nothing piles up.
+- **Memory thrown away.** A quiet turn with 16 dressed cups creates and drops about 89 KB a frame (5.2 MB a second at 60 frames), a throw about 112 KB. It was 125 and 163 in the same test before two changes: instanced things have a shadow material of their own (`DEPTH` in `shadow.js`; sharing one made three work out its shader again four to eight times a frame), and the springs of a cup run in a small function of their own. Most of it is three.js handing numbers to shaders. Earlier figures of 12 to 16 KB a second were wrong: they left out everything already cleaned up. Nothing piles up.
 - **Winner picture.** Made when Share is pressed, not during the party. Longest freeze 66 ms, about 0.9 s in all here with drawing left out.
 - **Card overlay** reuses the HDR target, so the canvas needs no antialiasing or depth buffer of its own (30 MB saved).
 - **Normal maps** that are not packed are stored in two channels, roughness scans in one.
