@@ -2,7 +2,7 @@
 
 Written for Windows and for someone who does not do this every day. Mac and Linux use the same commands. Lines in grey boxes are typed into a terminal, one at a time, each followed by Enter.
 
-The Windows steps have not been tried on a Windows PC, and the phone app projects have not been compiled yet. They were prepared on a Linux machine without Android Studio or Xcode.
+The Windows steps have not been tried on a Windows PC, and the phone app projects have not been compiled yet. They were prepared on a Linux machine without Android Studio or Xcode. There, steps 1 to 3 were run from a clean copy on 27 December 2026 and worked: install, `dev`, `build`, `preview`, `preview` with `--https`, and the page answered at the computer's network address. No phone was connected.
 
 | I want to... | Go to | Needs a Mac? |
 |---|---|---|
@@ -25,7 +25,7 @@ node --version
 npm install
 ```
 
-The first line should say `v24` or higher. (The game itself also builds on Node 22. The phone apps need 24.)
+The first line should say `v24` or higher. (The game itself also builds on Node 22, with an `EBADENGINE` warning you can ignore. The phone apps need 24.)
 
 ## 2. Run it on this computer
 
@@ -118,7 +118,7 @@ npm run build
 npm run test:offline
 ```
 
-The first line is only needed once. The test takes one to two minutes.
+The first line is only needed once. The test takes about two minutes.
 
 ## 6. Add it to a home screen
 
@@ -163,6 +163,7 @@ Read [STORE_NOTES.md](STORE_NOTES.md) before paying for anything. Apple's rules 
 | `npm test` | The rules tests and the other automatic checks |
 | `npm run icons` | Redraws every icon and launch image from the 3D cup in `scripts/brand`. Needs `npx playwright install chromium` once |
 | `npm audit` | Looks for known security problems in the packages |
+| `node tools/page.mjs <folder>` | Packs the game as plain files for a private test page. It empties that folder first, so name a new one |
 
 **Security check, 27 December 2026:** `npm audit` reports 0 problems. Two packages used only by the 3D model tool (`glob` and `minimatch`) had moderate warnings, so `overrides` in `package.json` holds them at fixed versions. Neither is ever part of the game.
 

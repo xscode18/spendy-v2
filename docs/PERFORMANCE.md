@@ -1,26 +1,41 @@
 # Performance
 
-Measured 27 Dec 2026 on a 4-core machine with **no graphics chip** (software renderer, shared with other jobs). Counts, sizes and memory are exact. **Times are not phone times, and no phone was tested.** Memory is counted from what the game asks of WebGL, at 390x844 and pixel ratio 2.
+Measured 27 Dec 2026 on a 4-core machine with **no graphics chip** (software renderer, shared with other jobs). **No phone was tested, and no frame rate was measured.** Memory is counted from what the game asks of WebGL, at 390x844 and pixel ratio 2.
+
+| Kind of number | What it is worth |
+|---|---|
+| Draw calls, triangles, graphics memory, shaders, file sizes | Counted by software. They depend on the game, not on this machine's speed |
+| Loading times, freezes, worker time | Timed here, without a graphics chip. Not phone times |
+| Frames a second in "Adaptive quality" | Simulated phones, not measured |
+| Real frame rate, heat, start-up on a phone | **Not known. Needs real phones**, see the end |
+
+"Final" means commit `73969e5` (build `78fb2c0bb9`), the version that ships. Everything else was measured on earlier builds the same day and not repeated.
 
 ## Against the targets (High)
-| | Target | At audit 2 | Now | |
+| | Target | At audit 2 | Final | |
 |---|---|---|---|---|
-| Draw calls, worst frame of a whole game, **16 dressed cups** | < 150 | 156 (beach) | **148** (pool, beach) | met, no room left |
-| Triangles, same | < 300,000 | 334,000 (cabin) | **295,000** (cabin), 267,000 or less elsewhere | met |
-| GPU memory, same | < 200 MB | 223 MB (pool, first seconds of a continued game) | **199.3 MB** (pool, win), 190 to 193 elsewhere | met, no room left, needs ASTC |
-| GPU memory while a photo is taken | < 200 MB | 343 MB | **183 MB**, the same as before the photo | met |
-| Download, whole site | < 15 MB | 10.1 MB | 10.1 MB, 4.7 of it only on Wi-Fi or when chosen | met |
-| Names can be typed in, 4G, processor slowed 4 times | < 4 s | 8.0 s | **2.0 s** | met here, no phone tested |
-| The finished table behind the names, same run | - | 7.5 to 8.2 s | **6.7 to 7.4 s** | see Loading |
+| Draw calls, worst frame of a whole game, **16 dressed cups** | < 150 | 156 (beach) | **147** (beach), 145 pool | met, almost no room left |
+| Triangles, same | < 300,000 | 334,000 (cabin) | **290,000** (cabin), 267,000 or less elsewhere | met |
+| GPU memory, same | < 200 MB | 223 MB (pool, first seconds of a continued game) | **199.3 MB** (pool, win), 190 to 193 elsewhere | met by 0.7 MB, needs ASTC |
+| GPU memory while a photo is taken | < 200 MB | 343 MB | **183 MB**, the same as before the photo (earlier build) | met |
+| Download, everything for offline play | < 15 MB | 10.1 MB | **10.3 MB**, 4.6 of it only on Wi-Fi or when chosen | met |
+| Names can be typed in, 4G, processor not slowed, level not forced | < 4 s | - | **1.4 s** | met here, no phone tested |
+| The same, processor slowed 4 times | < 4 s | 8.0 s | 1.8 to 2.0 s (earlier build) | met here, no phone tested |
+| The finished table behind the names, slowed 4 times | - | 7.5 to 8.2 s | 6.7 to 7.4 s (earlier build) | see Loading |
+| Frames a second, High and Medium 60, Low 30 | 60 / 30 | - | **not measured** | needs phones |
+| Memory growth over 10 games | none | - | graphics 0, script +1.1 MB, levels off | met |
 
 `node tools/peaks.mjs` steps through **every frame** of a game and reports the worst one. `tools/party.mjs` looks at one frame per scene and forces the whole shadow map to be drawn in it, which the game no longer does in one frame, so its call counts are higher than anything a player meets.
 
+The first four rows are final: two runs each, the higher number shown, no shader built late and no error in any of them.
+
 | Worst frame of a whole game | Calls | Triangles | GPU memory |
 |---|---|---|---|
-| High, pool, 16 dressed | 148 | 267,000 | 199.3 MB |
-| High, cabin, 16 dressed | 141 | 295,000 | 191.7 MB |
-| High, beach, 16 dressed | 148 | 236,000 | 190.4 MB |
-| High, rooftop, 16 dressed | 145 | 248,000 | 193.1 MB |
+| **High, pool, 16 dressed** | 145 | 266,347 | 199.3 MB |
+| **High, cabin, 16 dressed** | 141 | 290,032 | 191.7 MB |
+| **High, beach, 16 dressed** | 147 | 239,673 | 190.4 MB |
+| **High, rooftop, 16 dressed** | 144 | 247,357 | 193.1 MB |
+| *Earlier builds, not repeated:* | | | |
 | High, pool, 5 plain cups | 120 | 206,000 | 188.6 MB |
 | Medium, pool, 16 dressed | 145 | 260,000 | 175.2 MB |
 | Low, pool, 16 dressed | 135 | 168,000 | 132.3 MB |
@@ -69,7 +84,16 @@ Keeping webp next to KTX2 as a fallback would also have broken the limit of 1.5 
 ## Loading
 **The lobby opens before the table is finished.** Names, mode, cups and settings work about two seconds in, in front of the loading screen, whose cup and name move up into the free part. The 3D scene is built behind it in small steps and fades in when it is done, and the cups of everyone typed in so far drop onto the table. Start or Continue pressed too early closes the painted boards, which open on the finished table. In code: `mount()` in `main.js` (`ready`, `soon`), `stepBack` in `app/boot.mjs`. Marks: `sendy-lobby`, `sendy-needs`.
 
-Production build, 9 Mbps / 60 ms, empty cache, drawing left out, old and new measured in turn on a quiet machine:
+**Final build**, empty cache, processor not slowed, at the level the game picks by itself on this machine (`tools/load.mjs`, no level forced):
+| | No limit | 4G (9 Mbps, 60 ms) | Slow 4G (1.6 Mbps, 150 ms) |
+|---|---|---|---|
+| Lobby usable | 0.4 s | 1.4 s | 6.8 s |
+| Table finished, drawing left out | 2.4 s | 2.6 s | 8.2 s |
+| Table finished, drawn in software | 13.9 s | 13.3 s | 18.8 s |
+
+First visit 2.33 MB in 69 requests. The last row is this machine drawing without a graphics chip; a phone does not do that, but how long it does take is not known. On slow 4G the lobby misses 4 seconds.
+
+**Earlier build**, 9 Mbps / 60 ms, empty cache, drawing left out, old and new measured in turn on a quiet machine:
 | | Before | Now |
 |---|---|---|
 | Lobby usable, High, processor slowed 4 times | 7.5 / 7.9 / 8.1 / 8.2 s | 1.8 / 1.8 / 1.9 / 2.0 s |
@@ -87,14 +111,14 @@ Four times slower is a stand-in, not a phone. The table itself is only about a s
 - Where a browser can build shaders in the background, they are all ordered before the wait for files begins. This path could not be measured here.
 - Pixels of pictures with holes are read back without waiting for the chip (`pixels` in `pack.js`); that was the freeze after the table appeared.
 
-**Offline copy.** On a phone without known Wi-Fi the worker saves 5.5 MB (the game and the pool) instead of 12.4. Another setting is added when it is chosen. Everything comes along on Wi-Fi, on a computer, or once the game is on the home screen, but never when the phone asks to save data. iPhones do not say whether they are on Wi-Fi, so there it is the chosen settings only, until the game is on the home screen. A setting that was never saved stays shut without a connection and says so. Five models that no code uses (1.3 MB) are left out of the copy.
+**Offline copy.** On a phone without known Wi-Fi the worker saves 5.7 MB (the game and the pool) of 10.3. Another setting is added when it is chosen. Everything comes along on Wi-Fi, on a computer, or once the game is on the home screen, but never when the phone asks to save data. iPhones do not say whether they are on Wi-Fi, so there it is the chosen settings only, until the game is on the home screen. A setting that was never saved stays shut without a connection and says so. Five models that no code uses (1.3 MB) are left out of the copy.
 
 ## How it stays cheap
 - **Shadows** (`world/shadow.js`). Still things are drawn once and kept; only moving things are redrawn, on a copy. Nothing moves, nothing is drawn. What moves is learned by watching, so new props need no setup.
-- **Shaders.** Each one works both for the canvas and for the HDR target (`toneMappingExposure` is 0 for a target, see `shade.js`), plain materials share programs, and everything a quality level changes is a number or a size. **71 to 73** live in the pool on every level, 82 to 89 in the other settings. None was built late in whole games on High (all four settings), Medium and Low. If someone starts a game within a second or two of the lobby appearing, the last few may still be on their way.
+- **Shaders.** Each one works both for the canvas and for the HDR target (`toneMappingExposure` is 0 for a target, see `shade.js`), plain materials share programs, and everything a quality level changes is a number or a size. **69 to 73** live in the pool on every level, 82 to 89 in the other settings. None was built late in whole games on High (all four settings), Medium and Low. If someone starts a game within a second or two of the lobby appearing, the last few may still be on their way.
 - **Changing level during play** builds no shader. A phone that starts on Low and moves up to Medium used to build 52 to 56 at once (freezes of 0.7 and 0.2 s here); now the switch takes about 30 ms here, with no long task. Its canvas keeps its own antialiasing, so Medium reached this way uses 187 MB with 16 dressed cups instead of 158, until the next start, which begins on Medium.
 - **Frame loop.** Never above 60 frames a second on a 120 Hz screen (a 90 Hz one runs at 90). With no touch it drops to 30 after 8 s and 15 after 45 s, counted from when the game appears; the podium does so after 20 and 60 s (it used to stay at 60). Checked in the real loop: lobby 51 at first, then 30, then 15; podium 15 after a minute.
-- **Memory thrown away.** A quiet turn with 16 dressed cups creates and drops about 89 KB a frame (5.2 MB a second at 60 frames), a throw about 112 KB. It was 125 and 163 in the same test before two changes: instanced things have a shadow material of their own (`DEPTH` in `shadow.js`; sharing one made three work out its shader again four to eight times a frame), and the springs of a cup run in a small function of their own. Most of it is three.js handing numbers to shaders. Earlier figures of 12 to 16 KB a second were wrong: they left out everything already cleaned up. Nothing piles up.
+- **Memory thrown away.** On the final build a quiet turn with 16 dressed cups creates and drops about 103 KB a frame (6.0 MB a second at 60 frames), a throw with its card about 109 KB. An earlier build gave 89 and 112; why the quiet turn went up was not looked into. It was 125 and 163 before two changes: instanced things have a shadow material of their own (`DEPTH` in `shadow.js`; sharing one made three work out its shader again four to eight times a frame), and the springs of a cup run in a small function of their own. Most of it is three.js handing numbers to shaders. Earlier figures of 12 to 16 KB a second were wrong: they left out everything already cleaned up. Nothing piles up: over ten games on High graphics memory is 114.3 MB at the start and the end (once 119.6 in between) and script memory goes from 16.2 MB (game 2) to 17.3. In a longer run on Low it levelled off at 17.0 to 17.2 MB from game 10 to 23. That run stopped at game 24 because the test tool found no Rematch button; the tester blames the tool, which is likely but not proven.
 - **Winner picture.** Made when Share is pressed, not during the party. Longest freeze 66 ms, about 0.9 s in all here with drawing left out.
 - **Card overlay** reuses the HDR target, so the canvas needs no antialiasing or depth buffer of its own (30 MB saved).
 - **Normal maps** that are not packed are stored in two channels, roughness scans in one.
@@ -113,9 +137,10 @@ Simulated phones, 60 Hz, 18 to 100 ms a picture on High, with and without a chip
 
 ## Checked
 - Context loss and restore on High: no visible change.
-- 1,000 simulated throws: the die lands flat, in the tray, on the number the game chose.
+- 1,000 simulated throws, repeated at the end with fresh random ones: the die lands flat, in the tray, on the number the game chose. Mean 1.40 s, longest 1.84 s of game time.
 - Six theme switches: no growth in graphics or ordinary memory, no late shaders, no errors.
-- `npm run test:offline`: first visit, play without a server, update, broken update.
+- `npm run test:offline`, final build: first visit, play without a server, update, broken update.
+- Final build: 25 whole games on Low, two each on Medium and Ultra, no page errors. Calls and memory on Medium, Low and Ultra were not measured again.
 
 ## Tools
 | | |
