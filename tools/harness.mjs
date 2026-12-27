@@ -7,7 +7,7 @@ import path from 'node:path';
 const root = path.resolve(import.meta.dirname, '..');
 const require = createRequire(import.meta.url);
 let pw; try { pw = require('playwright'); } catch { pw = createRequire('/opt/')('playwright'); }
-const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2', '.woff': 'font/woff', '.map': 'application/json' };
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2', '.woff': 'font/woff', '.map': 'application/json', '.webp': 'image/webp', '.glb': 'model/gltf-binary', '.mp3': 'audio/mpeg' };
 
 export async function bundle(src = path.join(root, 'game')) {
   const out = fs.mkdtempSync(path.join(process.env.TMPDIR || '/tmp', 'sendy-')), fonts = ['alfa-slab-one/400', 'barlow/500', 'barlow/600', 'barlow/700'];
@@ -16,6 +16,7 @@ export async function bundle(src = path.join(root, 'game')) {
     bundle: true, format: 'esm', outfile: path.join(out, 'app.js'), nodePaths: [path.join(root, 'node_modules')], loader: { '.woff2': 'file', '.woff': 'file' }, logLevel: 'error', sourcemap: 'inline',
   });
   fs.writeFileSync(path.join(out, 'index.html'), '<!doctype html><html lang="en"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><link rel="stylesheet" href="app.css"><body style="margin:0"><div id="app"></div><script type="module" src="app.js"></script>');
+  for (const d of ['tex', 'mdl', 'snd']) if (fs.existsSync(path.join(root, 'public', d))) fs.symlinkSync(path.join(root, 'public', d), path.join(out, d));
   return out;
 }
 export function serve(dir) {
@@ -28,7 +29,7 @@ export async function open(b, url, { w = 390, h = 844, dpr = 2, save, prefs, opt
   page.on('console', (m) => { if (m.type() === 'error' || (m.type() === 'warning' && !/GPU stall|swiftshader|software/i.test(m.text()))) page.errors.push(`${m.type()}: ${m.text()}`); }); page.on('pageerror', (e) => page.errors.push(`pageerror: ${e.message}`));
   await page.addInitScript(([s, p, sd]) => { if (s) localStorage.setItem('sendy_v3', JSON.stringify(s)); if (p) localStorage.setItem('sendy_prefs', JSON.stringify(p)); let x = sd; Math.random = () => { x = (x * 1664525 + 1013904223) >>> 0; return x / 4294967296; }; window.dice = []; const real = crypto.getRandomValues.bind(crypto); crypto.getRandomValues = (a) => { if (window.dice.length && a instanceof Uint32Array) { a[0] = window.dice.shift() - 1; return a; } return real(a); }; }, [save, prefs, seed]);
   await page.goto(url); await page.waitForFunction(() => window.mountSendy);
-  await page.evaluate(async (o) => { window.g = await window.mountSendy(document.getElementById('app'), { manual: true, ...o }); document.querySelector('.s-boot')?.remove(); }, opts);
+  await page.evaluate(async (o) => { window.g = await window.mountSendy(document.getElementById('app'), { manual: true, tier: 'high', ...o }); document.querySelector('.s-boot')?.remove(); }, opts);
   page.adv = (s, dt = 1 / 30) => page.evaluate(async ([s, dt]) => { for (let t = 0; t < s - 1e-6; t += dt) { g.step(dt); await new Promise((r) => { const c = new MessageChannel(); c.port1.onmessage = r; c.port2.postMessage(0); }); } }, [s, dt]);
   page.until = async (sel, max = 40) => { for (let i = 0; i < max * 2; i++) { if (await page.$(sel)) return; await page.adv(0.5); } throw new Error(`never saw ${sel}`); };
   page.shot = async (file) => { await page.evaluate(() => g.render()); await page.waitForTimeout(450); fs.mkdirSync(path.dirname(file), { recursive: true }); await page.screenshot({ path: file, type: file.endsWith('.jpg') ? 'jpeg' : 'png', ...(file.endsWith('.jpg') ? { quality: 88 } : {}) }); };

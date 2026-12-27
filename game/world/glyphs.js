@@ -1,0 +1,11 @@
+// Alfa Slab One outlines (SIL Open Font License), extruded into the 3D sign.
+import * as THREE from 'three';
+export const GLYPHS = [[674, 'M17 40V238H237Q237 207 251 193Q265 179 302 179Q333 179 346 188Q360 198 360 217Q360 233 347 244Q334 256 302 268L216 298Q105 340 56 397Q8 454 8 551Q8 669 86 730Q163 792 344 792Q431 792 508 774Q584 757 631 728V549H431Q431 599 369 599Q339 599 326 592Q314 584 314 565Q314 548 328 538Q343 528 376 517L463 487Q569 451 618 394Q666 336 666 243Q666 116 580 51Q495 -14 330 -14Q234 -14 148 2Q63 19 17 40Z'], [713, 'M20 0V164H70V614H20V778H695V476H471V614H350V456H438V342H350V164H471V322H695V0Z'], [942, 'M596 778H924V614H874V0H593L300 451V164H348V0H20V164H70V614H20V778H381L644 377V614H596Z'], [804, 'M20 164H70V613H20V778H426Q593 778 692 686Q790 595 790 389Q790 183 692 92Q593 0 426 0H20ZM408 164Q442 164 459 182Q476 200 476 238V540Q476 614 408 614H350V164Z'], [776, 'M457 778H764V614H724L531 268V164H581V0H201V164H251V268L52 614H12V778H399V614H364L423 459H433L492 614H457Z']];
+export function glyphShapes(d, k) {
+  const p = new THREE.ShapePath(); let x = 0, y = 0;
+  for (const [, c, a] of d.matchAll(/([MLHVQZ])([^MLHVQZ]*)/g)) {
+    const n = a.trim().split(/[\s,]+/).map((v) => v * k);
+    if (c === 'M') { [x, y] = n; p.moveTo(x, y); } else if (c === 'L') { [x, y] = n; p.lineTo(x, y); } else if (c === 'H') { x = n[0]; p.lineTo(x, y); } else if (c === 'V') { y = n[0]; p.lineTo(x, y); } else if (c === 'Q') { x = n[2]; y = n[3]; p.quadraticCurveTo(n[0], n[1], x, y); } else p.currentPath.closePath();
+  }
+  return p.toShapes(false);
+}

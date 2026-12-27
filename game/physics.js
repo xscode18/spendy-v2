@@ -85,3 +85,15 @@ function attempt(box, aim, force) {
   }
   return { frames, hits, up: up.clone(), rate: 120, time: frames.length / 120 };
 }
+
+// BoxGeometry face order is +x -x +y -y +z -z. Opposite faces add to seven.
+export const FACE = [3, 4, 1, 6, 2, 5];
+const NORMALS = AXES;
+// How to turn the die inside its own frame so that `n` is the side that ends up on top.
+export function dieTurn(n, up, quarter = Math.floor(Math.random() * 4)) {
+  return new THREE.Quaternion().setFromAxisAngle(up, (quarter * Math.PI) / 2).multiply(new THREE.Quaternion().setFromUnitVectors(NORMALS[FACE.indexOf(n)], up));
+}
+// Which number is facing up, given the group's and the inner turn's rotations.
+export function topFace(outer, inner) {
+  let best = -2, n = 0; NORMALS.forEach((a, i) => { const d = a.clone().applyQuaternion(inner).applyQuaternion(outer).y; if (d > best) { best = d; n = FACE[i]; } }); return n;
+}

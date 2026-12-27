@@ -44,8 +44,11 @@ export const sfx = {
   hop: (i) => { tone(note(i % 8, 330), 0, 0.12, { type: 'triangle', to: note(i % 8, 330) * 1.05, vol: 0.26 }); hiss(0, 0.04, { f: 900, vol: 0.22 }); },
   land: () => { tone(130, 0, 0.18, { to: 60, vol: 0.5 }); hiss(0, 0.08, { f: 700, vol: 0.25 }); },
   card: () => { hiss(0, 0.22, { f: 900, to: 3800, vol: 0.2 }); hiss(0.2, 0.05, { f: 2600, vol: 0.25 }); },
+  flick: () => hiss(0, 0.05, { f: 2600, vol: 0.25 }), away: () => hiss(0, 0.14, { f: 3000, to: 900, vol: 0.12 }), leave: () => tone(500, 0, 0.12, { type: 'triangle', to: 250, vol: 0.2 }), charge: () => tone(120, 0, 0.12, { type: 'triangle', to: 260, vol: 0.2 }),
+  bonk: (i) => { hiss(0, 0.03, { f: 1100, vol: 0.3 }); tone(400 - i * 42, 0, 0.13, { type: 'triangle', to: 300 - i * 36, vol: 0.26 }); }, clonk: () => tone(420, 0, 0.08, { type: 'triangle', to: 300, vol: 0.3 }), rep: () => { tone(220, 0, 0.09, { to: 150, vol: 0.3 }); hiss(0, 0.06, { f: 500, vol: 0.15 }); },
+  spark: () => { tone(392, 0, 0.2, { type: 'triangle', vol: 0.22 }); tone(587, 0.06, 0.2, { type: 'triangle', vol: 0.22 }); }, drips: () => [0, 1, 2].forEach((i) => tone(600, i * 0.09, 0.07, { to: 900, vol: 0.12 })), riser: () => hiss(0, 0.9, { f: 400, to: 5000, vol: 0.15 }),
   splash: () => { hiss(0, 0.35, { f: 2400, to: 500, vol: 0.28 }); for (let i = 0; i < 5; i++) tone(300 + Math.random() * 500, 0.04 * i, 0.07, { to: 900, vol: 0.1 }); },
-  gulp: () => tone(170, 0, 0.12, { to: 330, vol: 0.3 }),
+  gulp: (i = 0) => tone(170 + i * 40, 0, 0.12, { to: 330 + i * 40, vol: 0.3 }),
   can: () => { hiss(0, 0.03, { f: 4000, vol: 0.5 }); hiss(0.05, 0.55, { f: 5200, to: 2200, vol: 0.24 }); tone(90, 0, 0.25, { to: 45, vol: 0.5 }); },
   camera: () => { hiss(0, 0.03, { f: 3500, vol: 0.4 }); hiss(0.09, 0.04, { f: 2400, vol: 0.35 }); },
   back: () => { for (let i = 0; i < 4; i++) tone(420 - i * 60, i * 0.13, 0.17, { type: 'sawtooth', to: 380 - i * 65, vol: 0.12 }); },
@@ -63,4 +66,5 @@ export const sfx = {
     hiss(0.98, 1.5, { f: 6000, to: 3000, vol: 0.12 });
   },
 };
-export const buzz = (ms) => { try { navigator.vibrate && navigator.vibrate(ms); } catch {} };
+export const PATTERNS = { tap: 8, turn: 10, hop: 10, hard: 16, land: 18, card: 12, result: 20, six: [15, 50, 15, 50, 30], one: 30, boost: 25, back: [25, 50, 15], swap: [15, 60, 20], cheers: [15, 50, 25], can: [20, 60, 50], bounce: [20, 50, 12], win: [30, 60, 30, 60, 90], alarm: [80, 60, 80] };
+export const buzz = (k) => { if (sound.haptics === false) return; try { navigator.vibrate && navigator.vibrate(PATTERNS[k] ?? k); } catch {} };

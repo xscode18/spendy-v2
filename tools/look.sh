@@ -1,0 +1,3 @@
+#!/bin/bash
+# Quick look: render the named scenes in parallel and tile them. usage: tools/look.sh out.jpg width scene scene ...
+out=$1; w=$2; shift 2; d=$(mktemp -d); for s in "$@"; do node "$(dirname "$0")/scenes.mjs" game $d 390 844 "^$s\$" > $d/$s.log 2>&1 & done; wait; cat $d/*.log | grep -vE 'readback|no errors|^ERRORS' | sort -u; python3 /tmp/claude-0/s/482237028964/scratchpad/sheet.py $out $# $w $(for s in "$@"; do echo $d/390x844/$s.jpg; done)

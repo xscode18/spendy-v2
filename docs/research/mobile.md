@@ -42,7 +42,7 @@ No iPhone or Android phone was available, so nothing here has been tested on a r
 ### Memory
 
 - **iPhone:** Apple publishes no limit for a web page. Developers report crashes anywhere from about 256 MB to 500 MB, depending on the phone ([guide](https://threejsresources.com/guides/mobile-performance)) [search]. Going over reloads the page or shows "A problem repeatedly occurred".
-- **Resizing** the WebGL canvas over and over is reported to leak memory on iOS (same guide) [search]. The game resizes on every layout change.
+- **Resizing** the WebGL canvas over and over is reported to leak memory on iOS (same guide) [search]. The game resizes the canvas whenever the browser area changes size.
 - **Android 17** has started enforcing per-app memory limits based on the phone's RAM, and kills apps that exceed them ([Google, August 2026](https://android-developers.googleblog.com/2026/08/app-broader-memory-limits.html)) [search]. Google says more makers will adopt this over the coming year, from 4 GB phones up.
 - WebKit allows 16 live WebGL contexts per page [[read]](https://github.com/WebKit/WebKit/blob/main/Source/WebCore/html/canvas/WebGLRenderingContextBase.cpp). Sendy needs one. Dispose it properly on every remount.
 
@@ -124,7 +124,7 @@ Capacitor 9 is the current stable major. The latest is **9.2.1**, published 22 D
 Source: [MDN browser data, 17 December 2026](https://github.com/mdn/browser-compat-data) [read].
 
 - **Sharing a picture:** create the file before the tap, check `navigator.canShare({ files })`, then share directly from the tap. Offer a download as a fallback. In Capacitor use `@capacitor/share` with files saved in the cache folder.
-- **Wake lock:** it is released whenever the page is hidden. The game already asks again on return. If the first request fails, as in Low Power Mode, it never retries.
+- **Wake lock:** it is released whenever the page is hidden. The game already asks again on return. If the first request of a game fails, it does not try again during that game.
 - **Orientation:** iPhone web apps cannot be locked, so show a "turn your phone back" screen in landscape. In Capacitor, set portrait in `Info.plist` and the Android manifest.
 - On Android 17 tablets and foldables, orientation locks are ignored, **except for games** flagged with `android:appCategory="game"` [[read]](https://developer.android.com/about/versions/17/changes/ff-restrictions-ignored). Set that flag.
 

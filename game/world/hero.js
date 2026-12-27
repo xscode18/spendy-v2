@@ -1,0 +1,33 @@
+// Hero props: the giant cup, the 3D letters, and the stacks and cans around the board.
+import * as THREE from 'three';
+import * as T from '../textures.js';
+import { std, phys, lit, U } from './shade.js';
+import { V, clamp, ease, at, merge, lathe, softBox, SHELF_Y, SHELF_Z } from './common.js';
+import { cupGeo, cupMaterial } from './cups.js';
+import { scan, tex } from './assets.js';
+import { GLYPHS, glyphShapes } from './glyphs.js';
+import { sfx, buzz } from '../audio.js';
+export function createHero(scene, clock, fx) {
+  const add = (g, m, cast = true, bake = false, p = scene) => { const o = new THREE.Mesh(g, m); o.castShadow = cast; o.receiveShadow = true; o.userData.bake = bake; p.add(o); return o; };
+  /* giant cup */
+  const map = T.giantPrint(), gm = cupMaterial(map, { clearcoat: 0.8 }), giant = add(cupGeo(64).all, gm); giant.scale.setScalar(8.6); giant.position.set(0, 0, -12.6); giant.rotation.y = Math.PI / 4 * -1;
+  /* stacked spare cups */
+  const cm = cupMaterial(T.cupPrint('#d5142e', '')), stacks = [[-4.05, 2.7, 6, 0.2], [-4.2, -3.5, 3, 1], [4.15, -5.5, 5, 2], [-4.1, -9.6, 4, 0.5]], spots = []; for (const [x, z, n, y] of stacks) for (let i = 0; i < n; i++) spots.push([x + Math.sin(i * 3 + y) * 0.02, i * 0.29, z, y + i * 1.7]); const S = 1.5, im = new THREE.InstancedMesh(cupGeo(22).all, cm, spots.length + 1), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(); spots.forEach(([x, y, z, r], i) => im.setMatrixAt(i, M.compose(V(x, y, z), Q.setFromEuler(E.set(0, r, 0)), V(S, S, S)))); im.setMatrixAt(spots.length, M.compose(V(3.75, 0.43, 7.9), Q.setFromEuler(E.set(Math.PI / 2 - 0.09, 0, 0.75, 'YXZ')), V(S, S, S))); im.castShadow = im.receiveShadow = true; im.frustumCulled = false; scene.add(im);
+  /* cans */
+  const cg = lathe([[0.001, 0.03], [0.17, 0.03], [0.2, 0], [0.235, 0.005], [0.29, 0.07], [0.3, 0.1], [0.3, 0.98], [0.292, 1.02], [0.252, 1.095], [0.25, 1.11], [0.262, 1.12], [0.264, 1.135], [0.252, 1.14], [0.242, 1.12], [0.236, 1.085], [0.001, 1.085]], 36); { const p = cg.attributes.position, u = cg.attributes.uv; for (let i = 0; i < p.count; i++) u.setY(i, clamp((p.getY(i) - 0.05) / 1.0, 0.002, 0.998)); } const tab = merge([at(new THREE.TorusGeometry(0.06, 0.02, 6, 16), 0, 1.105, 0.06, Math.PI / 2, 0, 0, [1, 1.45, 1]), at(new THREE.CylinderGeometry(0.03, 0.03, 0.03, 10), 0, 1.1, -0.03)]);
+  const cans = [[4.05, 2.75, 1.9, 0], [4.35, 3.7, 0.3, 1], [-4.25, -0.75, 2.4, 0], [4.25, -2.7, 4, 1], [-3.6, 7.0, 1.1, 0], [-4.0, 5.55, 0, 2]], colors = ['#1b46c9', '#d5142e'];
+  for (const k of [0, 1]) { const list = cans.filter(([, , , t]) => t === k || (t === 2 && k === 1)), w = T.canPrint(colors[k]), m = lit(new THREE.MeshPhysicalMaterial({ map: w.map, metalnessMap: w.orm, roughnessMap: w.orm, metalness: 1, roughness: 1, normalMap: w.normalMap, normalScale: new THREE.Vector2(0.5, 0.5), clearcoat: 0.5, clearcoatRoughness: 0.12 }), { key: 'can' }), a = new THREE.InstancedMesh(cg, m, list.length), b = new THREE.InstancedMesh(tab, std({ color: '#dfe3ea', metalness: 1, roughness: 0.22 }), list.length); list.forEach(([x, z, r, t], i) => { M.compose(V(x, t === 2 ? 0.325 : 0, z), Q.setFromEuler(E.set(t === 2 ? Math.PI / 2 : 0, t === 2 ? 0.9 : r, 0, 'YXZ')), V(1.1, 1.1, 1.1)); a.setMatrixAt(i, M); b.setMatrixAt(i, M); }); for (const o of [a, b]) { o.castShadow = o.receiveShadow = true; o.frustumCulled = false; o.userData.bake = true; scene.add(o); } }
+  /* letters */
+  const letters = [], K = 0.00166, gap = 0.035, total = GLYPHS.reduce((s, g) => s + g[0] * K + gap, -gap), cols = ['#cf142c', '#f6eedd', '#1c45c0', '#f6eedd', '#cf142c']; let x = 0;
+  GLYPHS.forEach(([w, d], i) => { const g = new THREE.ExtrudeGeometry(glyphShapes(d, K), { depth: 0.4, bevelEnabled: true, bevelSize: 0.04, bevelThickness: 0.06, bevelSegments: 3, curveSegments: 7 }); g.translate((-w * K) / 2, 0.035, -0.2); { const u = g.attributes.uv; for (let j = 0; j < u.count; j++) u.setXY(j, u.getX(j) * 0.42 + i * 0.31, u.getY(j) * 0.42 + i * 0.13); }
+    const face = paintFace(cols[i]), side = paintFace(i % 2 ? '#1c45c0' : '#f3ead8', 0.6), m = new THREE.Mesh(g, [face, side]); m.castShadow = m.receiveShadow = true; scene.add(m); letters.push({ m, w: w * K, home: V(x + (w * K) / 2 - total / 2, 0, 0), vel: 0, off: 0, tilt: 0, tv: 0 }); x += w * K + gap; });
+  function paintFace(c, wear = 0.5) { return lit(new THREE.MeshPhysicalMaterial({ ...scan('paint'), roughness: 0.62, clearcoat: 0.45, clearcoatRoughness: 0.25, normalScale: new THREE.Vector2(0.45, 0.45) }), { key: 'letter', uniforms: { uPaint: { value: new THREE.Color(c) } }, extraPars: 'uniform vec3 uPaint;', extraColor: '{ vec4 pt = texture2D(map, vMapUv); float keep = smoothstep(.02, .3, pt.a); diffuseColor.rgb = mix(pt.rgb * vec3(.8, .62, .44), uPaint * mix(.86, 1.1, dot(pt.rgb, vec3(.35))), keep); }' }); }
+  const spot = (i, up) => (up ? letters[i].home.clone().add(V(0, SHELF_Y, SHELF_Z - 0.1)) : letters[i].home.clone().add(V(0, 0, 5.55 + Math.abs(i - 2) * 0.12))); letters.forEach((l, i) => l.m.position.copy(spot(i, false))); let up = false;
+  async function move(v) { if (up === v) return; up = v; await Promise.all(letters.map(async (l, i) => { const a = l.m.position.clone(), b = spot(i, v); await clock.wait(i * 0.06); l.vel = -2; await clock.tween(0.72, (k, raw) => { l.m.position.lerpVectors(a, b, k); l.m.position.y += 4 * raw * (1 - raw) * 3.4; l.m.rotation.x = (v ? -1 : 1) * k * Math.PI * 2; }, ease.io); l.m.rotation.x = 0; l.vel = -4.5; fx.dustRing(b, 10, 2, 1.6); sfx.hop(i); buzz('hop'); })); }
+  return {
+    letters, giant, move, theme() {}, podium: () => spot(3, true).add(V(0, 1.38, 0)), thump(i) { letters[i].vel = -4; letters[i].tv = 2; letters.forEach((l, j) => { if (j !== i) { l.vel += 1.6; l.tv += (j - i) * 0.4; } }); },
+    poke(ray) { const h = ray.intersectObjects(letters.map((l) => l.m), false)[0]; if (!h) return false; const i = letters.findIndex((l) => l.m === h.object); letters[i].vel = 5; letters[i].tv = 3; fx.puff(h.point, 10, '#ffe2a8', 2.6, 0.3, 1.4); sfx.hop(i); buzz('hop'); return true; },
+    step(dt) { for (const l of letters) { l.vel += (-l.off * 120 - l.vel * 7) * dt; l.off += l.vel * dt; l.tv += (-l.tilt * 90 - l.tv * 5) * dt; l.tilt += l.tv * dt; const y = clamp(l.off, -0.14, 0.4); l.m.scale.set(1 - y * 0.2, 1 + y * 0.5, 1); l.m.rotation.z = l.tilt * 0.4; } },
+    contacts(k) { letters.forEach((l) => { const p = l.m.position, g = Math.abs(p.x) < 3.3 && p.z < -8.2 ? SHELF_Y : p.z > 0.7 ? 0 : p.y; k.add(p.x, g, p.z, 0.3, Math.max(0, p.y - g), 1, (l.w / 0.62) * 0.98); }); k.add(0, 0, -12.6, 1.75, 0, 1); for (const [sx, sz] of stacks) k.add(sx, 0, sz, 0.32, 0, 1); k.add(3.75, 0, 7.9, 0.36, 0.05, 0.8); },
+  };
+}
