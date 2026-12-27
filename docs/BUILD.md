@@ -144,6 +144,8 @@ npm run app:android
 
 Run `npm run app:sync` after every change to the game. It works on Android 8 and newer.
 
+**Without Android Studio.** With Java 21 and the Android command line tools, `npm run app:sync`, then in the `android` folder `gradlew assembleDebug` (Windows) or `./gradlew assembleDebug`. The app is `android/app/build/outputs/apk/debug/app-debug.apk`. Send that file to the phone, open it there and allow installing from that source. It is a test version: it cannot go to the store. A copy built on another computer is signed with another key, so the phone wants the old one removed first, and a saved game goes with it.
+
 **For the Play Store:** first change the app ID, because it is permanent once uploaded. `app.sendy.party` is a placeholder: replace it in `capacitor.config.ts`, `android/app/build.gradle` (twice), `android/app/src/main/res/values/strings.xml`, the folder and first line of `MainActivity.java`, and in Xcode for iPhone. Then in Android Studio use **Build, Generate Signed App Bundle**. Keep the key file and its password somewhere safe: without them you cannot update the app. Raise `versionCode` in `android/app/build.gradle` for every upload.
 
 ## 8. iPhone app

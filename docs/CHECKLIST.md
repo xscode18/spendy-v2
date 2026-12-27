@@ -177,7 +177,7 @@ Two more are partly done by choice or by nature: no benchmark at the start, and 
 | No sound before a tap; all paused in the background | done | `audio.test.js` "makes nothing before a tap", "stops fully when hidden and comes back" |
 | Different vibration for hop, dice, landing, card, win | **partly done** | All five called and all different (`audio.test.js`). Not felt on a phone |
 | The heartbeat vibration is used | done | Three beats when a turn starts within six tiles of Win, none after the throw (`main.js`, `gaps.test.js` "heartbeat in the hand"). Not felt on a phone |
-| Native haptics in the app wrapper | **partly done** | Plugin and code in place; never compiled or run |
+| Native haptics in the app wrapper | **partly done** | Plugin and code in place. Compiled into the Android app, never run on a phone. The iPhone app has not been compiled |
 
 ## 8. Performance
 
@@ -234,7 +234,7 @@ Two more are partly done by choice or by nature: no benchmark at the start, and 
 | Installable: manifest, icons, splash, offline | done | `manifest.webmanifest`, 21 launch images; `npm run test:offline` passed on the final build. Not installed on a phone |
 | Portrait lock where supported | done | Manifest, `offline.ts`, Android manifest, `Info.plist` |
 | Screen stays awake in a game | done | `keepAwake` in `main.js`; needs https on the web |
-| Capacitor projects with haptics, share, status bar | **partly done** | `ios/`, `android/`, `app/native.ts` complete but never compiled: no Xcode or Android Studio here |
+| Capacitor projects with haptics, share, status bar | **partly done** | Android: test and store versions both compile (Gradle 9.8.2, SDK 37), not run on a phone. iPhone: never compiled, it needs a Mac with Xcode |
 | Exact build steps, Windows commands, what needs a Mac | done | `BUILD.md`; says itself that the Windows steps were not tried |
 | Store rules and rejection risks | done | `STORE_NOTES.md`: Apple rejection likely. Google quotes come from search results |
 | No deploy, publish, store upload or push to main | done | No remote copy of the branch, `main` is the same as `origin/main`, no store upload. `tools/page.mjs` packs a private test page; whether one was put online is not something this list checked |
