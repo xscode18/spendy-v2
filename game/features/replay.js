@@ -17,13 +17,13 @@ export function createReplay({ world, clock, ui, layout }) {
   // Puts the win scene back the way celebrate() left it.
   function restore(players, winner) {
     clock.clear(); world.halt(); world.cam?.setFree?.(null); world.mark(-1); world.target(-1); world.tag(null); world.progress(players); const top = world.hero?.podium?.() || null;
-    for (const p of players) place(p.id, p.pos, p === winner ? top : null);
+    for (const p of players) place(p.id, p.pos, p === winner ? top : null); world.crew?.crowd?.(winner.id, true);
     for (const p of players) { const c = cup(p.id); if (c) { c.party = p !== winner; c.tagOn = p === winner ? 1 : 0; } }
     world.fx?.party?.(1e9); world.fx?.show?.(1); if (top && world.fx?.spot) { world.fx.spot(top, 1, 0.8); world.sky?.dim?.(0.72); } layout(); world.look('win', winner.id, 0.9); world.snap(); clock.rate = 1; ui.cinema?.(false);
   }
   async function script(last, players, winner, calm) {
     const steps = path(last.from, last.n), free = !calm && world.cam?.setFree, die = world.die?.group?.position, me = cup(last.id); let shot = 'die', t0 = 0, now = 0, turn = -0.5, jump = false;
-    world.halt(); world.calmDown(); world.setSafe(64, 72); for (const p of players) place(p.id, p === winner ? last.from : p.pos); world.progress(players.map((p) => (p === winner ? { ...p, pos: last.from } : p))); world.mark(last.from); world.tag(null); if (me) me.tag.material.opacity = 0;
+    world.halt(); world.calmDown(); world.setSafe(64, 72); for (const p of players) place(p.id, p === winner ? last.from : p.pos); world.progress(players.map((p) => (p === winner ? { ...p, pos: last.from } : p))); world.mark(last.from); world.tag(null); if (me) me.tagP = 0;
     if (free && die && me) {
       F.p.set(1.9, 1.7, 11.4); F.t.set(0, 2.4, 5); world.look('dice', null, 0.3); world.cam.setFree(F); world.snap();
       // One long-running job steers the camera. It ends when the clock is cleared.

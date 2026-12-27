@@ -17,11 +17,15 @@ export const BADGES = [
   { id: 'tour', title: 'World tour', note: 'Played in every setting.' },
 ];
 export function createBadges(show) {
-  const raw = read(KEYS.badges) || {}, got = new Set(Array.isArray(raw.got) ? raw.got.filter((i) => BADGES.some((b) => b.id === i)) : []), seen = new Set(Array.isArray(raw.themes) ? raw.themes.filter((i) => THEMES.some((t) => t.id === i)) : []);
+  const got = new Set(), seen = new Set(), known = (a, list) => (Array.isArray(a) ? a.filter((i) => list.some((x) => x.id === i)) : []);
+  // Nothing is ever taken away, so what another tab has added since is simply joined to what is known here.
+  const sync = () => { const raw = read(KEYS.badges) || {}; known(raw.got, BADGES).forEach((i) => got.add(i)); known(raw.themes, THEMES).forEach((i) => seen.add(i)); }; sync();
   const keep = () => write(KEYS.badges, { got: [...got], themes: [...seen] }), api = {
-    earn(id) { if (got.has(id)) return false; const b = BADGES.find((x) => x.id === id); if (!b) return false; got.add(id); keep(); show?.({ title: b.title, note: b.note }); return true; },
-    visit(theme) { if (seen.has(theme) || !THEMES.some((t) => t.id === theme)) return; seen.add(theme); keep(); if (seen.size === THEMES.length) api.earn('tour'); },
-    get list() { return BADGES.map((b) => ({ ...b, got: got.has(b.id) })); },
+    // Another tab saved its own. If it had not heard of ours yet, they are put back.
+    join() { const raw = read(KEYS.badges); sync(); if (got.size > known(raw?.got, BADGES).length || seen.size > known(raw?.themes, THEMES).length) keep(); },
+    earn(id) { sync(); if (got.has(id)) return false; const b = BADGES.find((x) => x.id === id); if (!b) return false; got.add(id); keep(); show?.({ title: b.title, note: b.note }); return true; },
+    visit(theme) { sync(); if (seen.has(theme) || !THEMES.some((t) => t.id === theme)) return; seen.add(theme); keep(); if (seen.size === THEMES.length) api.earn('tour'); },
+    get list() { sync(); return BADGES.map((b) => ({ ...b, got: got.has(b.id) })); },
   };
   return api;
 }

@@ -26,5 +26,8 @@ function dieGeo() {
 }
 export function createDie(scene) {
   const group = new THREE.Group(), mat = lit(new THREE.MeshPhysicalMaterial({ ...atlas(SKINS.classic), roughness: 1, metalness: 1, clearcoat: 1, clearcoatRoughness: 0.05, envMapIntensity: 1.15, normalScale: new THREE.Vector2(1, 1) }), { key: 'die', translucent: 0.24 }), inner = new THREE.Mesh(dieGeo(), mat); inner.castShadow = inner.receiveShadow = true; group.add(inner); group.visible = false; scene.add(group);
-  return { group, inner, mat, skin(s) { const a = atlas(SKINS[s] || SKINS.classic, s === 'gold'); for (const k of ['map', 'normalMap', 'roughnessMap']) mat[k].dispose(); Object.assign(mat, a); mat.needsUpdate = true; } };
+  // How far it is turned on the table, from whichever of its edges lies flattest. A quarter turn looks the same.
+  const ax = V(), best = V();
+  function yaw() { let m = -1; for (let i = 0; i < 3; i++) { ax.set(+(i === 0), +(i === 1), +(i === 2)).applyQuaternion(group.quaternion); const l = Math.hypot(ax.x, ax.z); if (l > m) { m = l; best.copy(ax); } } return Math.atan2(-best.z, best.x); }
+  return { group, inner, mat, yaw, skin(s) { const a = atlas(SKINS[s] || SKINS.classic, s === 'gold'); for (const k of ['map', 'normalMap', 'roughnessMap']) mat[k].dispose(); Object.assign(mat, a); mat.needsUpdate = true; } };
 }

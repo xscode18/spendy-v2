@@ -34,12 +34,13 @@ export function createBaker(renderer) {
   U.tA.value = A.texture; U.tB.value = B.texture;
   const pass = (m, t) => { quad.material = m; renderer.setRenderTarget(t); renderer.render(qs, qc); };
   return {
+    order() { for (const m of [ma, mb]) { quad.material = m; renderer.compile(quad, qc, qs); } },
     // `skip` hides anything that moves or overhangs before the height is taken.
     run(scene, bulbs, colors, skip) {
-      const hid = [], old = renderer.getRenderTarget(), sm = renderer.shadowMap.enabled, bg = scene.background, tm = renderer.toneMapping; scene.traverse((o) => { if (o.visible && (o.isMesh || o.isPoints || o.isSprite || o.isLine) && (!o.userData.bake || skip?.(o))) { o.visible = false; hid.push(o); } });
-      renderer.shadowMap.enabled = false; renderer.toneMapping = THREE.NoToneMapping; scene.background = null; scene.overrideMaterial = hm; const cc = renderer.getClearColor(new THREE.Color()), ca = renderer.getClearAlpha(); renderer.setClearColor(0x000000, 1); renderer.setRenderTarget(hgt); renderer.clear(); renderer.render(scene, cam); scene.overrideMaterial = null; hid.forEach((o) => { o.visible = true; });
+      const hid = [], old = renderer.getRenderTarget(), sm = renderer.shadowMap.enabled, bg = scene.background; scene.traverse((o) => { if (o.visible && (o.isMesh || o.isPoints || o.isSprite || o.isLine) && (!o.userData.bake || skip?.(o))) { o.visible = false; hid.push(o); } });
+      renderer.shadowMap.enabled = false; scene.background = null; scene.overrideMaterial = hm; const cc = renderer.getClearColor(new THREE.Color()), ca = renderer.getClearAlpha(); renderer.setClearColor(0x000000, 1); renderer.setRenderTarget(hgt); renderer.clear(); renderer.render(scene, cam); scene.overrideMaterial = null; hid.forEach((o) => { o.visible = true; });
       bulbs.slice(0, N).forEach((p, i) => bp[i].set(p.x, p.y, p.z, i % 3)); ma.uniforms.n.value = Math.min(N, bulbs.length); for (const k of ['cR', 'cW', 'cT', 'cF', 'cP']) mb.uniforms[k].value.set(colors[k]);
-      pass(ma, A); pass(mb, B); hgt.dispose(); renderer.setRenderTarget(old); renderer.setClearColor(cc, ca); renderer.shadowMap.enabled = sm; renderer.toneMapping = tm; scene.background = bg;
+      pass(ma, A); pass(mb, B); hgt.dispose(); renderer.setRenderTarget(old); renderer.setClearColor(cc, ca); renderer.shadowMap.enabled = sm; scene.background = bg;
     },
     release() { hgt.dispose(); A.dispose(); B.dispose(); ma.dispose(); mb.dispose(); hm.dispose(); quad.geometry.dispose(); },
     dispose() { hgt.dispose(); A.dispose(); B.dispose(); ma.dispose(); mb.dispose(); hm.dispose(); },

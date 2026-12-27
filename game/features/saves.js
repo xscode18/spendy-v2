@@ -4,14 +4,17 @@ import { MODES, MAX_PLAYERS, WIN } from '../board.js';
 import { COLORS, DICE, PLAIN, STYLE, THEMES } from './catalog.js';
 import { cleanStats } from './stats.js';
 
-export const KEYS = { game: 'sendy_v3', prefs: 'sendy_prefs', styles: 'sendy_styles', badges: 'sendy_badges' };
+export const KEYS = { game: 'sendy_v3', prefs: 'sendy_prefs', styles: 'sendy_styles', badges: 'sendy_badges', group: 'sendy_group' };
 const LIMIT = 200000;
 export const read = (k) => { try { const s = localStorage.getItem(k); return s && s.length < LIMIT ? JSON.parse(s) : null; } catch { return null; } };
-export const write = (k, v) => { try { v ? localStorage.setItem(k, JSON.stringify(v)) : localStorage.removeItem(k); } catch {} };
+export const write = (k, v) => { try { v ? localStorage.setItem(k, JSON.stringify(v)) : localStorage.removeItem(k); return true; } catch { return false; } };
 
 const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v), int = (v, a, b) => Number.isInteger(v) && v >= a && v <= b;
+// What a reader sees as one character. A flag or a family is several code points that only mean something together.
+const seg = typeof Intl !== 'undefined' && Intl.Segmenter ? new Intl.Segmenter(undefined, { granularity: 'grapheme' }) : null;
+export const chars = (s) => (seg ? Array.from(seg.segment(s), (x) => x.segment) : s.match(/\p{RI}{2}|\P{M}[\p{M}\p{EMod}]*(?:\u200d\P{M}[\p{M}\p{EMod}]*)*|\p{M}+/gu) || []);
 // One line of plain text: no control or direction-changing characters, no runs of spaces, cut by whole characters.
-export const line = (v, max) => (typeof v !== 'string' ? '' : [...v.slice(0, max * 8).replace(/[\u0000-\u001f\u007f-\u009f\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, ' ').replace(/\s+/g, ' ').trim()].slice(0, max).join('').trim());
+export const line = (v, max) => (typeof v !== 'string' ? '' : [...chars(v.slice(0, max * 8).replace(/[\u0000-\u001f\u007f-\u009f\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, ' ').replace(/\s+/g, ' ').trim())].slice(0, max).join('').trim());
 export const isColor = (c) => typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c);
 
 /* ----- styles ----- */
@@ -34,14 +37,24 @@ export function cleanList(a, max = 40, len = 80) { const out = [], seen = new Se
 
 /* ----- settings ----- */
 const level = (v, d) => (typeof v === 'number' && v >= 0 && v <= 1 ? v : d);
+// `calm` is the phone's own Reduce Motion switch. It decides about motion unless someone set ours: `shakeSet` marks a
+// choice that goes against the phone, or turns motion off. A plain `shake: true` was only ever the default being saved.
 export function cleanPrefs(raw, calm = false) {
-  const p = isObj(raw) ? raw : {};
+  const p = isObj(raw) ? raw : {}, set = typeof p.shake === 'boolean' && (p.shake === false || p.shakeSet === true);
   return {
-    sound: typeof p.sound === 'boolean' ? p.sound : true, shake: typeof p.shake === 'boolean' ? p.shake : !calm,
+    sound: typeof p.sound === 'boolean' ? p.sound : true, shake: set ? p.shake : !calm, shakeSet: set,
     music: level(p.music, 0.6), fx: level(p.fx, 0.9), haptics: level(p.haptics, 0.8),
     theme: THEMES.some((t) => t.id === p.theme) ? p.theme : 'pool', tier: ['low', 'medium', 'high', 'ultra'].includes(p.tier) ? p.tier : undefined, die: DICE.some(([d]) => d === p.die) ? p.die : 'classic',
     dares: cleanList(p.dares), rules: cleanList(p.rules), seen: p.seen === true,
   };
+}
+
+/* ----- who is at the table ----- */
+// Kept for the evening, so a refresh after a win or in the lobby does not mean typing every name again.
+export const saveGroup = (players, mode) => write(KEYS.group, players.length ? { at: Date.now(), mode, players: players.map((p) => ({ name: p.name, color: p.color })) } : null);
+export function loadGroup(raw, now = Date.now()) {
+  if (!isObj(raw) || !Array.isArray(raw.players) || !(raw.at <= now + 60000 && raw.at > now - 432e5)) return null;
+  return { mode: typeof raw.mode === 'string' && Object.hasOwn(MODES, raw.mode) ? raw.mode : 'full', players: raw.players.slice(0, MAX_PLAYERS).filter((p) => isObj(p) && line(p.name, 24)).map((p) => ({ name: line(p.name, 24), color: isColor(p.color) && COLORS.includes(p.color.toLowerCase()) ? p.color.toLowerCase() : null })) };
 }
 
 /* ----- the running game ----- */
@@ -53,7 +66,7 @@ export function loadGame(raw, now = Date.now()) {
   for (const q of raw.players) {
     if (!isObj(q) || !int(q.pos, 0, WIN)) return null; const name = line(q.name, 24), id = typeof q.id === 'string' && /^[\w-]{1,40}$/.test(q.id) ? q.id : null, key = name.toLowerCase();
     if (!name || !id || ids.has(id) || names.has(key)) return null; ids.add(id); names.add(key);
-    players.push({ id, name, tag: line(q.tag, 2) || name[0].toUpperCase(), pos: q.pos, color: isColor(q.color) ? q.color : COLORS[players.length], rolls: int(q.rolls, 0, 1e6) ? q.rolls : 0, style: cleanStyle(q.style), stats: cleanStats(q.stats) });
+    players.push({ id, name, tag: tagOf(q.tag, name), pos: q.pos, color: isColor(q.color) ? q.color : COLORS[players.length], rolls: int(q.rolls, 0, 1e6) ? q.rolls : 0, style: cleanStyle(q.style), stats: cleanStats(q.stats) });
   }
   if (!int(raw.turn, 0, players.length - 1)) return null;
   const last = isObj(raw.last) && ids.has(raw.last.id) && int(raw.last.n, 1, 6) && int(raw.last.from, 0, WIN - 1) && int(raw.last.seed, 0, 4294967295) ? { id: raw.last.id, n: raw.last.n, from: raw.last.from, seed: raw.last.seed, aim: { x: aim(raw.last.aim?.x, -1), z: aim(raw.last.aim?.z, 0) } } : null;
@@ -63,4 +76,6 @@ export function loadGame(raw, now = Date.now()) {
     rules: (Array.isArray(raw.rules) ? raw.rules : []).filter((r) => isObj(r) && line(r.text, 80)).slice(0, 100).map((r) => ({ by: line(r.by, 24), text: line(r.text, 80) })),
   };
 }
+// Earlier versions kept only the first piece of a combined emoji, so a flag came back as a boxed letter.
+const tagOf = (v, name) => { const t = line(v, 2), first = chars(name)[0]; return !t || (first !== t && first.startsWith(t)) ? first.toUpperCase() : t; };
 const aim = (v, lo) => (typeof v === 'number' && Number.isFinite(v) ? Math.min(1, Math.max(lo, v)) : 0);

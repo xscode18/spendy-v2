@@ -1,6 +1,6 @@
 // Plays whole games back to back and checks that nothing piles up: GPU memory, programs, JS heap.
-// Also samples what the frame loop allocates. usage: node tools/soak.mjs [games=10] [tier=high]
-import { bundle, serve, browser, open, NAMES } from './harness.mjs';
+// Also samples what the frame loop creates and throws away. usage: node tools/soak.mjs [games=10] [tier=high]
+import { bundle, serve, browser, open, save, NAMES } from './harness.mjs';
 const [, , games = '10', tier = 'high'] = process.argv, dir = await bundle(), srv = await serve(dir), b = await browser();
 const p = await open(b, srv.url, { opts: { tier, players: NAMES.slice(0, 4) }, gl: true, dpr: 1 }), cdp = await p.context().newCDPSession(p), rows = [];
 const heap = async () => { await cdp.send('HeapProfiler.collectGarbage'); return Math.round(((await cdp.send('Runtime.getHeapUsage')).usedSize / 1048576) * 10) / 10; };
@@ -13,8 +13,15 @@ for (let n = 1; n <= +games; n++) {
   await p.adv(1); await p.evaluate(() => g.render()); const m = await p.memory(), i = await p.evaluate(() => ({ ...g.world.renderer.info.memory })); rows.push({ game: n, turns, heapMB: await heap(), gpuMB: m.totalMB, textures: i.textures, geometries: i.geometries, programs: m.programs }); if (n < +games && !(await click('^Rematch'))) { console.log('no rematch button', await p.evaluate(() => [g.phase, document.querySelector('.s-win')?.isConnected, ...[...document.querySelectorAll('button')].map((x) => x.textContent.slice(0, 20))].join('|'))); break; } for (let i = 0; i < 40 && await p.$('.s-win'); i++) { await p.adv(0.5); await click('^Rematch'); }
 }
 console.table(rows);
-// Allocation in the frame loop, on a quiet board and in play.
-async function sample(name, seconds) { await cdp.send('HeapProfiler.startSampling', { samplingInterval: 1024 }); await p.evaluate(async (s) => { for (let i = 0; i < s * 60; i++) { g.step(1 / 60); if (i % 6 === 0) g.render(); await new Promise((r) => { const c = new MessageChannel(); c.port1.onmessage = r; c.port2.postMessage(0); }); } }, seconds); const { profile } = await cdp.send('HeapProfiler.stopSampling'), by = {}; let total = 0; const walk = (q) => { const k = q.callFrame.functionName || '(anonymous)'; by[k] = (by[k] || 0) + q.selfSize; total += q.selfSize; q.children.forEach(walk); }; walk(profile.head); console.log(`${name}: ${Math.round(total / 1024 / seconds)} KB/s`, Object.entries(by).sort((a, c) => c[1] - a[1]).slice(0, 10).map(([k, v]) => `${k} ${Math.round(v / 1024 / seconds)}`).join(', ')); }
-await click('^Rematch'); await p.until('.s-turn'); await p.adv(2); await sample('quiet board', 4); await p.evaluate(() => window.dice.push(3)); await p.click$('.s-turn .red'); await sample('a turn', 3);
+// What the frame loop throws away. Everything it creates is counted, also what was already cleaned up again (left out, the
+// figure is hundreds of times too low), every frame is prepared in full with only the drawing left out, sound is off (its notes are worked out once, right after the first touch) and the counters of the harness are off, because they allocate too.
+const party = save([6, 14, 21, 9, 27, 6, 6, 14, 30, 2, 19, 19, 25, 11, 11, 11], { v: 4 }); party.players.forEach((q) => { q.style = { pattern: 'stars', lid: 'flat', straw: 'umbrella', hat: 'cowboy', sticker: 'heart', trail: 'sparks' }; });
+const q = await open(b, srv.url, { save: party, opts: { tier }, nodraw: true, prefs: { sound: false } }), cdq = await q.context().newCDPSession(q); await q.evaluate(() => [...document.querySelectorAll('button')].find((x) => /^Continue/.test(x.textContent)).click()); await q.until('.s-turn'); await q.adv(6); await q.evaluate(() => g.world.settled());
+async function sample(name, seconds) {
+  const go = (s) => q.evaluate(async (s) => { for (let i = 0; i < s * 60; i++) { g.step(1 / 60); g.render(); await new Promise((r) => { const c = new MessageChannel(); c.port1.onmessage = r; c.port2.postMessage(0); }); } }, s); await go(2);
+  await cdq.send('HeapProfiler.startSampling', { samplingInterval: 1024, includeObjectsCollectedByMajorGC: true, includeObjectsCollectedByMinorGC: true }); await go(seconds); const { profile } = await cdq.send('HeapProfiler.stopSampling'), by = {}; let total = 0; const walk = (n) => { const k = n.callFrame.functionName || '(anonymous)'; by[k] = (by[k] || 0) + n.selfSize; total += n.selfSize; n.children.forEach(walk); }; walk(profile.head);
+  console.log(`${name}: ${(total / 1024 / seconds / 60).toFixed(0)} KB a frame, ${(total / 1048576 / seconds).toFixed(1)} MB a second at 60 frames.`, Object.entries(by).sort((a, c) => c[1] - a[1]).slice(0, 12).map(([k, v]) => `${k} ${(v / 1024 / seconds / 60).toFixed(1)}`).join(', '));
+}
+await sample('quiet turn, 16 dressed cups', 4); await q.evaluate(() => window.dice.push(3)); await q.click$('.s-turn .red'); await sample('a throw and a card', 4); p.errors.push(...q.errors);
 const last = rows[rows.length - 1], first = rows[1] || rows[0]; console.log(`growth from game 2: heap ${(last.heapMB - first.heapMB).toFixed(1)} MB, GPU ${(last.gpuMB - first.gpuMB).toFixed(1)} MB, textures ${last.textures - first.textures}, geometries ${last.geometries - first.geometries}`);
 console.log(p.errors.length ? `ERRORS\n${[...new Set(p.errors)].join('\n')}` : 'no errors'); await b.close(); srv.close();

@@ -38,18 +38,18 @@ function meterGL() {
   const real = HTMLCanvasElement.prototype.getContext;
   HTMLCanvasElement.prototype.getContext = function (type, ...r) {
     const gl = real.call(this, type, ...r); if (!gl || !/webgl/.test(type) || gl.__m) return gl; gl.__m = true; if (this.isConnected || !X.ctx) X.ctx = gl;
-    const bound = {}, unit = { u: 0 }, wrap = (n, f) => { const o = gl[n]; if (!o) return; gl[n] = function (...a) { const q = o.apply(gl, a); f(a, q); return q; }; };
+    const bound = {}, unit = { u: 0 }, wrap = (n, f) => { const o = gl[n]; if (!o) return; const skip = /^draw(Arrays|Elements)/.test(n); gl[n] = function (...a) { if (skip && window.__nodraw) { f(a); return; } const q = o.apply(gl, a); f(a, q); return q; }; };
     let fb = null, vp = [0, 0, 0, 0], rb = null; const cube = (t) => (t >= 34069 && t <= 34074 ? 34067 : t), cur = (t) => bound[`${unit.u}:${cube(t)}`], at = (t) => { const k = cur(t); if (!k) return null; if (!X.tex.has(k)) X.tex.set(k, { levels: {}, w: 0, h: 0, mip: false }); return X.tex.get(k); };
     wrap('activeTexture', (a) => { unit.u = a[0]; }); wrap('bindTexture', (a) => { bound[`${unit.u}:${a[0]}`] = a[1]; }); wrap('deleteTexture', (a) => X.tex.delete(a[0]));
     wrap('texImage2D', (a) => { X.uploads++; const t = at(a[0]); if (!t) return; let w, h, i = a[2], f, y; if (a.length >= 8) { [, , , w, h] = a; f = a[6]; y = a[7]; } else { const s = a[5]; w = s?.width || 0; h = s?.height || 0; f = a[3]; y = a[4]; } const n = fmt[i] || (F[f] || 4) * (typ[y] || 1); t.levels[`${a[0]}:${a[1]}`] = w * h * n; if (!a[1]) { t.w = w; t.h = h; t.n = n; } });
-    wrap('texStorage2D', (a) => { const t = at(a[0]); if (!t) return; const n = fmt[a[2]] || 4; let s = 0, w = a[3], h = a[4]; for (let i = 0; i < a[1]; i++) { s += w * h * n; w = Math.max(1, w >> 1); h = Math.max(1, h >> 1); } t.levels = { all: s * (a[0] === 34067 ? 6 : 1) }; t.w = a[3]; t.h = a[4]; t.n = n; t.store = true; });
+    wrap('texStorage2D', (a) => { const t = at(a[0]); if (!t) return; const astc = a[2] === 37808 || a[2] === 37840, n = astc ? 1 : fmt[a[2]] || 4; let s = 0, w = a[3], h = a[4]; for (let i = 0; i < a[1]; i++) { s += astc ? Math.ceil(w / 4) * Math.ceil(h / 4) * 16 : w * h * n; /* ASTC 4x4: 16 bytes a block */ w = Math.max(1, w >> 1); h = Math.max(1, h >> 1); } t.levels = { all: s * (a[0] === 34067 ? 6 : 1) }; t.w = a[3]; t.h = a[4]; t.n = n; t.store = true; });
     wrap('texStorage3D', (a) => { const t = at(a[0]); if (t) t.levels = { all: a[3] * a[4] * a[5] * (fmt[a[2]] || 4) }; }); wrap('texSubImage2D', () => { X.uploads++; });
     wrap('compressedTexImage2D', (a) => { const t = at(a[0]); if (t) t.levels[`${a[0]}:${a[1]}`] = a[6]?.byteLength || 0; }); wrap('generateMipmap', (a) => { const t = at(a[0]); if (t && !t.store) t.mip = true; });
     wrap('bindRenderbuffer', (a) => { rb = a[1]; }); wrap('renderbufferStorage', (a) => { if (rb) X.rb.set(rb, a[2] * a[3] * (fmt[a[1]] || 4)); }); wrap('renderbufferStorageMultisample', (a) => { if (rb) X.rb.set(rb, a[3] * a[4] * (fmt[a[2]] || 4) * Math.max(1, a[1])); }); wrap('deleteRenderbuffer', (a) => X.rb.delete(a[0]));
     wrap('bindBuffer', (a) => { bound[`b${a[0]}`] = a[1]; }); wrap('bindVertexArray', () => { bound.b34963 = null; }); wrap('bufferData', (a) => { const k = bound[`b${a[0]}`] || {}; X.buf.set(k, typeof a[1] === 'number' ? a[1] : a[1]?.byteLength || 0); }); wrap('deleteBuffer', (a) => X.buf.delete(a[0]));
     wrap('linkProgram', (a) => { X.programs++; X.live.add(a[0]); X.log.push(Math.round(performance.now())); }); wrap('deleteProgram', (a) => X.live.delete(a[0]));
     wrap('bindFramebuffer', (a) => { if (a[0] !== 36008) fb = a[1]; }); wrap('viewport', (a) => { vp = a; });
-    const draw = (n, inst) => { if (!X.passes) return; const k = `${fb ? 'target' : 'screen'} ${vp[2]}x${vp[3]}`, p = (X.passes[k] ||= { calls: 0, tris: 0 }); p.calls++; p.tris += Math.round((n / 3) * inst); };
+    const draw = (n, inst) => { X.calls = (X.calls || 0) + 1; X.tris = (X.tris || 0) + Math.round((n / 3) * inst); if (!X.passes) return; const k = `${fb ? 'target' : 'screen'} ${vp[2]}x${vp[3]}`, p = (X.passes[k] ||= { calls: 0, tris: 0 }); p.calls++; p.tris += Math.round((n / 3) * inst); };
     wrap('drawElements', (a) => draw(a[0] === 4 ? a[1] : 0, 1)); wrap('drawArrays', (a) => draw(a[0] === 4 ? a[2] : 0, 1)); wrap('drawElementsInstanced', (a) => draw(a[0] === 4 ? a[1] : 0, a[4])); wrap('drawArraysInstanced', (a) => draw(a[0] === 4 ? a[2] : 0, a[3]));
     return gl;
   };
@@ -58,10 +58,11 @@ function meterGL() {
   X.biggest = (n = 25) => [...X.tex.values()].map((t) => [MB(size(t)), `${t.w}x${t.h}`, t.n]).sort((a, b) => b[0] - a[0]).slice(0, n);
 }
 
-export async function open(b, url, { w = 390, h = 844, dpr = 2, save, prefs, opts = {}, reduced = false, seed = 1, theme, gl = false } = {}) {
+// `nodraw` leaves drawing out (with `gl` it is still counted), which makes stepping through every frame quick.
+export async function open(b, url, { w = 390, h = 844, dpr = 2, save, prefs, opts = {}, reduced = false, seed = 1, theme, gl = false, nodraw = false } = {}) {
   const ctx = await b.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: dpr, hasTouch: true, isMobile: true, reducedMotion: reduced ? 'reduce' : 'no-preference' }), page = await ctx.newPage(); page.errors = []; page.setDefaultTimeout(240000); if (theme) prefs = { ...prefs, theme };
   page.on('console', (m) => { if (m.type() === 'error' || (m.type() === 'warning' && !/GPU stall|swiftshader|software|readback/i.test(m.text()))) page.errors.push(`${m.type()}: ${m.text()}`); }); page.on('pageerror', (e) => page.errors.push(`pageerror: ${e.message}`));
-  if (gl) await page.addInitScript(meterGL);
+  if (gl) await page.addInitScript(meterGL); if (nodraw) await page.addInitScript((counted) => { window.__nodraw = true; if (!counted) for (const n of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced']) WebGL2RenderingContext.prototype[n] = () => {}; }, gl);
   await page.addInitScript(([s, p, sd]) => { if (s) localStorage.setItem('sendy_v3', JSON.stringify(s)); if (p) localStorage.setItem('sendy_prefs', JSON.stringify(p)); let x = sd; Math.random = () => { x = (x * 1664525 + 1013904223) >>> 0; return x / 4294967296; }; window.dice = []; const real = crypto.getRandomValues.bind(crypto); crypto.getRandomValues = (a) => { if (window.dice.length && a instanceof Uint32Array) { a[0] = window.dice.shift() - 1; return a; } return real(a); }; }, [save, prefs, seed]);
   await page.goto(url); await page.waitForFunction(() => window.mountSendy);
   await page.evaluate(async (o) => { window.g = await window.mountSendy(document.getElementById('app'), { manual: true, tier: 'high', ...o }); document.querySelector('.s-boot')?.remove(); }, { ...opts, ...(theme ? { theme } : {}) });
@@ -73,7 +74,8 @@ export async function open(b, url, { w = 390, h = 844, dpr = 2, save, prefs, opt
   page.stats = () => page.evaluate(() => { const r = g.world.renderer, i = r.info; i.autoReset = false; i.reset(); const t = performance.now(); g.render(); const px = new Uint8Array(4); r.getContext().readPixels(0, 0, 1, 1, 6408, 5121, px); const ms = performance.now() - t, o = { calls: i.render.calls, tris: i.render.triangles, textures: i.memory.textures, geometries: i.memory.geometries, programs: i.programs?.length, ms: Math.round(ms) }; i.autoReset = true; return o; });
   // One frame, split into passes. `fresh` forces the shadow map to redraw, which is the worst case.
   page.passes = (fresh = true) => page.evaluate((f) => { const X = window.__gl; if (f) g.world.renderer.shadowMap.needsUpdate = true; X.passes = {}; g.render(); const p = X.passes; X.passes = null; const sum = (k) => Object.entries(p).filter(([n]) => k(n)).reduce((s, [, v]) => ({ calls: s.calls + v.calls, tris: s.tris + v.tris }), { calls: 0, tris: 0 }), sq = (n) => { const [a, b] = n.split(' ')[1].split('x'); return a === b && +a >= 512; }; return { total: sum(() => true), shadow: sum(sq), rest: sum((n) => !sq(n)), passes: p }; }, fresh);
-  page.memory = () => page.evaluate(() => window.__gl.report());
+  // Textures are packed in the background, so let that finish and draw once first.
+  page.memory = () => page.evaluate(async () => { await g.world.settled?.(); g.render(); return window.__gl.report(); });
   return page;
 }
 // Up to `n` jobs at once.

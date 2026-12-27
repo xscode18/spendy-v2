@@ -11,6 +11,8 @@ export const U = {
   uBulb: { value: [new THREE.Color(), new THREE.Color(), new THREE.Color()] }, uAO: { value: 1 }, uBounce: { value: 1 }, uTime: { value: 0 },
   uHaze: { value: new THREE.Color('#ffb48a') }, uHazeK: { value: new THREE.Vector4(48, 150, 0, 0.62) }, uTorch: { value: new THREE.Vector4(0, 0, 0, 0) }, uFlash: { value: new THREE.Color(0, 0, 0) },
   uWarm: { value: new THREE.Color('#ff9a4a') }, uSoft: { value: 1 },
+  // What a setting does to the table: coloured light from the left and right, what lies on the wood (colour, amount), how wet it is, how dark the evening is.
+  uSpL: { value: new THREE.Color(0, 0, 0) }, uSpR: { value: new THREE.Color(0, 0, 0) }, uCovC: { value: new THREE.Color(1, 1, 1) }, uCovK: { value: new THREE.Vector2(0, 0) }, uWetK: { value: 0 }, uNite: { value: 0 },
   uShMap: { value: null }, uShDep: { value: null }, uShK: { value: new THREE.Vector4(11, 1, 0, 0) }, uHdr: { value: 0 },
 };
 
@@ -27,7 +29,7 @@ export function glows(root) { root.traverse((o) => { for (const m of o.material 
   if (m.isMeshBasicMaterial) { m.onBeforeCompile = (s) => { s.uniforms.uHdr = U.uHdr; s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${FOLD}`).replace('#include <tonemapping_fragment>', `gl_FragColor.a *= uHdr > .5 ? 2. : 1.;\n${END}`); }; m.customProgramCacheKey = () => 'glow'; }
   else if (m.isShaderMaterial && m.fragmentShader.includes('#include <tonemapping_fragment>') && !m.fragmentShader.includes('sFold')) { const add = m.blending === THREE.AdditiveBlending; if (add) { m.blending = THREE.CustomBlending; m.blendEquation = THREE.AddEquation; m.blendSrc = m.blendDst = m.blendSrcAlpha = m.blendDstAlpha = THREE.OneFactor; } m.uniforms.uHdr = U.uHdr; m.fragmentShader = `${FOLD}\n${add ? m.fragmentShader.replace('#include <tonemapping_fragment>', ADDS).replace('#include <colorspace_fragment>', '') : m.fragmentShader.replace('#include <tonemapping_fragment>', END)}`; m.needsUpdate = true; } } }); }
 
-// Tone curve and grade, shared by the full post chain and by the direct-to-screen path on Low.
+// Tone curve and grade, shared by the full post chain and by the direct-to-screen path on Low (every shader has it, see below).
 export const GRADE = /* glsl */ `
 const vec3 uLift = vec3(.010, .014, .040), uGain = vec3(.995, 1., 1.015); const float uSat = 1.07, uContrast = .32;
 vec3 sendyGrade(vec3 c){
@@ -39,13 +41,23 @@ vec3 sendyGrade(vec3 c){
   // Mid tones glow a little; blacks and whites stay where they are.
   c *= 1. + .3 * smoothstep(.02, .2, l) * (1. - smoothstep(.2, .75, l));
   c = mix(vec3(l), c, uSat);
+  // White is always cream: a pale colour that has drifted to pink or lilac between a warm sun and a blue sky gets its green back.
+  { float mg = min(c.r, c.b) - c.g, hi = max(c.r, c.b); if (mg > 0.) c.g += mg * .85 * (1. - smoothstep(.3, .62, (hi - c.g) / max(hi, 1e-3))); }
   c = max(c, 0.); vec3 s = sqrt(c); s = mix(s, s * s * (3. - 2. * s), uContrast); c = s * s;
   c = c * uGain + uLift * (1. - smoothstep(0., .45, l)) * .5;
   return clamp(c, 0., 1.);
 }`;
 export const gradeU = { uExpose: { value: 1 } };
 
-THREE.ShaderChunk.tonemapping_pars_fragment = THREE.ShaderChunk.tonemapping_pars_fragment.replace('vec3 CustomToneMapping( vec3 color ) { return color; }', `${GRADE}\nvec3 CustomToneMapping(vec3 color){ return sendyGrade(color * toneMappingExposure); }`);
+// three builds every shader twice, once for the canvas and once for the HDR target. Here one shader does both: the exposure is
+// 0 while drawing to a target, which stays linear, and above 0 while drawing straight to the canvas. So a phone that starts on
+// Low can move up to Medium during play without building a single one.
+{
+  const C = THREE.ShaderChunk; if (!C.tonemapping_fragment.includes('toneMapping(') || !C.colorspace_fragment.includes('linearToOutputTexel') || !C.colorspace_pars_fragment.includes('sRGBTransferOETF')) throw new Error('three changed its colour output');
+  C.colorspace_pars_fragment += `\nuniform float toneMappingExposure;\n${GRADE}\n`;
+  C.tonemapping_fragment = '\nif (toneMappingExposure > 0.) gl_FragColor.rgb = sendyGrade(gl_FragColor.rgb * toneMappingExposure);\n';
+  C.colorspace_fragment = '\nif (toneMappingExposure > 0.) gl_FragColor = sRGBTransferOETF(gl_FragColor);\n';
+}
 
 // Soft sun shadows: tight where the caster touches, wider further away. The depth map is compared in
 // hardware, so every tap is already a smooth 2x2 blend and a few of them give a clean edge. Six taps
@@ -61,25 +73,32 @@ THREE.ShaderChunk.tonemapping_pars_fragment = THREE.ShaderChunk.tonemapping_pars
   float getShadow(sampler2D shadowMap, vec2 size, float intensity, float bias, float radius, vec4 sc){
     sc.xyz /= sc.w; sc.z += bias;
     if (sc.x < 0. || sc.x > 1. || sc.y < 0. || sc.y > 1. || sc.z > 1.) return 1.;
-    float scale = size.x / 2048., w = radius * 1.15 * scale, sum = 0.; vec2 px = 1. / size; int taps = int(uShK.x);
-    float phi = uShK.y > .5 ? ign(gl_FragCoord.xy) * 6.2831853 : .6;
+    { vec2 rim = min(sc.xy, 1. - sc.xy); intensity *= smoothstep(0., .1, min(rim.x, rim.y)); } // the map ends out on the floor: shadows thin out there and never stop at a line
+    float scale = size.x / 2048., w = radius * 1.15 * scale, sum = 0.;
+    #ifdef ON_TABLE
+      w *= 1. + uShK.z * step(abs(vWP.x), 3.2) * step(abs(vWP.z - 3.), 2.2); // without the blocker search: softer under a die that is still in the air
+    #endif
+    vec2 px = 1. / size; int taps = int(uShK.x);
+    float phi = uShK.y > .5 ? ign(gl_FragCoord.xy) * 6.2831853 : .6; bool edge = false;
     if (uShK.y > .5) {
-      float bl = 0., bn = 0.; for (int i = 0; i < 8; i++) { float d = dot(textureLod(uShDep, sc.xy + spread(i, phi) * px * radius * 5. * scale, 0.).rg, vec2(.99609375, .00389099)); if (d < sc.z - .0008) { bl += d; bn += 1.; } }
-      if (bn < .5) return 1.;
-      w = clamp((sc.z - bl / bn) * 210., 1.25, 6.) * radius * scale;
+      float bl = 0., bn = 0.; for (int i = 0; i < 8; i++) { float d = dot(textureLod(uShDep, sc.xy + spread(i, phi) * px * radius * 8. * scale, 0.).rg, vec2(.99609375, .00389099)); if (d < sc.z - .0008) { bl += d; bn += 1.; } }
+      if (bn < .5) return mix(1., textureLod(uShMap, sc.xyz, 0.), intensity); // the search missed what is there now and then, which left bright holes in a shadow
+      w = clamp((sc.z - bl / bn) * 150., 1.25, 6.) * radius * scale; edge = bn < 7.5;
     }
-    // A ring first: if all of it agrees the pixel is fully lit or fully shaded.
+    // A ring first: if all of it agrees, and the search saw no edge either, the pixel is fully lit or fully shaded.
     px *= w; int n = 6; for (int i = 0; i < 6; i++) { float a = float(i) * 1.0471976 + phi; sum += textureLod(uShMap, vec3(sc.xy + vec2(cos(a), sin(a)) * px, sc.z), 0.); }
-    if (sum > .01 && sum < 5.99) { sum *= .5; for (int i = 0; i < 24; i++) { if (i >= taps) break; sum += textureLod(uShMap, vec3(sc.xy + spread(i, phi) * px, sc.z), 0.); } n = taps + 3; }
+    if (edge || (sum > .01 && sum < 5.99)) { sum *= .5; for (int i = 0; i < 24; i++) { if (i >= taps) break; sum += textureLod(uShMap, vec3(sc.xy + spread(i, phi) * px, sc.z), 0.); } n = taps + 3; }
     return mix(1., sum / float(n), intensity);
   }
   ${c.slice(end)}`;
 }
 // Normal maps are stored as two channels and plain roughness maps as one: half and a quarter of the memory.
+// Packed ones (pack.js) keep y in alpha; a map still on its way reads as nothing and counts as flat.
 {
   const n = 'vec3 mapN = texture2D( normalMap, vNormalMapUv ).xyz * 2.0 - 1.0;', r = 'roughnessFactor *= texelRoughness.g;', C = THREE.ShaderChunk;
   if (!C.normal_fragment_maps.includes(n) || !C.roughnessmap_fragment.includes(r)) throw new Error('three changed its material shader');
-  C.normal_fragment_maps = C.normal_fragment_maps.replace(n, 'vec3 mapN = vec3(texture2D(normalMap, vNormalMapUv).xy * 2. - 1., 0.); mapN.z = sqrt(max(.02, 1. - dot(mapN.xy, mapN.xy)));');
+  C.common += '\nvec3 sNrm(vec4 t){ vec2 q = t.a > .99 ? t.xy : t.xw; q = t.a < .01 ? vec2(0.) : q * 2. - 1.; return vec3(q, sqrt(max(.02, 1. - dot(q, q)))); }\n';
+  C.normal_fragment_maps = C.normal_fragment_maps.replace(n, 'vec3 mapN = sNrm(texture2D(normalMap, vNormalMapUv));');
   C.roughnessmap_fragment = C.roughnessmap_fragment.replace(r, 'roughnessFactor *= texelRoughness.g > 0. ? texelRoughness.g : texelRoughness.r;');
 }
 
@@ -91,32 +110,51 @@ const VERT = `
   #endif
   vWP = (modelMatrix * sWp).xyz; vTr = 1.;`;
 const PARS = /* glsl */ `
+#define ON_TABLE
 ${VARY}
-uniform sampler2D tA, tB; uniform vec4 uRect; uniform vec3 uBulb[3]; uniform float uAO, uBounce, uTime; uniform vec3 uHaze; uniform vec4 uHazeK; uniform vec4 uTorch; uniform vec3 uFlash; uniform vec3 uWarm; uniform float uTL;
-float gAO; ${FOLD}`;
+uniform sampler2D tA, tB; uniform vec4 uRect; uniform vec3 uBulb[3]; uniform float uAO, uBounce, uTime; uniform vec3 uHaze; uniform vec4 uHazeK; uniform vec4 uTorch; uniform vec3 uFlash; uniform vec3 uWarm, uSpL, uSpR, uCovC; uniform vec2 uCovK; uniform float uTL, uFair, uWetK, uNite;
+float gAO; ${FOLD}
+// A step that is never narrower than a pixel, so painted edges and paint chips do not crawl.
+float sStep(float a, float b, float x){ float w = fwidth(x) * .75; return smoothstep(a - w, b + w, x); }`;
 const LIGHT = /* glsl */ `
 {
   vec3 wn = inverseTransformDirection(normal, viewMatrix), gn = inverseTransformDirection(nonPerturbedNormal, viewMatrix);
   vec2 buv = (vWP.xz + gn.xz * .16 - uRect.xy) * uRect.zw;
   vec2 bd = smoothstep(vec2(0.), vec2(.012), buv) * smoothstep(vec2(0.), vec2(.012), 1. - buv); float inB = bd.x * bd.y;
   vec4 A = texture2D(tA, buv), B = texture2D(tB, buv);
+  // A board that stands up takes the shade and bounce of the whole row in front of it, not of the one tile it is behind: that
+  // printed a light and a dark block per tile onto every riser. Four samples span exactly one tile and its gap.
+  if (abs(gn.y) < .3 && inB > 0.) { float s = A.a; vec3 b3 = B.rgb; for (int i = 1; i < 4; i++) { vec2 o = buv + vec2((float(i) - 1.5) * .6, 0.) * uRect.zw; s += texture2D(tA, o).a; b3 += texture2D(tB, o).rgb; } A.a = s * .25; B.rgb = b3 * .25; }
   float dh = max(0., vWP.y - B.a), onIt = inB * step(-.6, vWP.y - B.a);
   // Low on a wall gets the shade of the floor it meets; higher up opens out to the sky.
   float up = smoothstep(0., .95, dh), ao = mix(mix(A.a, A.a * .82, clamp(1. - abs(gn.y), 0., 1.) * (1. - smoothstep(0., .3, dh))), 1., up);
   ao = mix(1., ao, onIt * uAO); gAO = ao;
   vec3 alb = material.diffuseColor;
+  // After dark the sky is deep blue; cream paint and prints keep about half of their own warmth under it.
+  if (uFair * uNite > 0.) { vec3 ir = reflectedLight.indirectDiffuse / max(alb, vec3(.02)); reflectedLight.indirectDiffuse = alb * mix(ir, vec3(1.14, .98, .74) * dot(ir, vec3(.3, .5, .2)), uFair * uNite * .7); }
   // Occluded light picks up the colour of the surface instead of going grey.
   vec3 aoC = max(vec3(ao), ((ao * (2.0404 * alb - .3324) + (-4.7951 * alb + .6417)) * ao + (2.7552 * alb + .6903)) * ao);
-  reflectedLight.indirectDiffuse *= aoC;
+  // By day the sky is a weak second to the sun on the table, so what stands on it throws a shadow you can read.
+  reflectedLight.indirectDiffuse *= aoC * mix(1., mix(.52, 1., uNite), inB);
   float nv = saturate(dot(normal, geometryViewDir)); reflectedLight.indirectSpecular *= saturate(pow(nv + ao, exp2(-12. * material.roughness - 1.)) - 1. + ao);
   reflectedLight.directDiffuse *= mix(1., ao, .28);
-  vec3 bl = (uBulb[0] * A.r + uBulb[1] * A.g + uBulb[2] * A.b) * exp(-dh * 1.5) * onIt * (.72 + .28 * wn.z);
+  vec3 bl = (uBulb[0] * A.r + uBulb[1] * A.g + uBulb[2] * A.b) * exp(-dh * 1.5) * onIt * (.8 - .22 * wn.z);
+  // Red, white and blue bulbs add up to pink. What has to stay cream or true red (the name, the cups) takes their strength and only part of their tint.
+  if (uFair > 0.) bl = mix(bl, vec3(1.12, .98, .76) * dot(bl, vec3(.3, .5, .2)), uFair);
   reflectedLight.indirectDiffuse += bl * alb;
+  // Light that comes in over one side of the table. It fades across the board, so the two halves differ.
+  float sl = saturate(.5 - vWP.x * .1), sr = saturate(.5 + vWP.x * .1), here = inB * step(-.6, vWP.y); sl *= sl * here; sr *= sr * here;
+  vec3 rd = reflect(normalize(vWP - cameraPosition), wn); float gloss = 1. - material.roughness; gloss *= gloss;
+  // Coming in level, it catches what stands up and what lies at the edge, and only grazes the tops of the tiles.
+  float gz = mix(1., mix(.42, .15, smoothstep(.5, .95, wn.y)), smoothstep(4.4, 3.0, abs(vWP.x)));
+  reflectedLight.indirectDiffuse += alb * (uSpL * sl * pow(.5 - .5 * wn.x, 1.5) + uSpR * sr * pow(.5 + .5 * wn.x, 1.5)) * 1.15 * mix(.5, 1., ao) * gz;
+  float edgeK = mix(1., .16 + .84 * smoothstep(.45, .1, abs(nv)), uFair); // there it is a narrow line along the edge, not a wash over the colour
+  reflectedLight.indirectSpecular += (uSpL * sl * smoothstep(-.05, .6, -rd.x) + uSpR * sr * smoothstep(-.05, .6, rd.x)) * gloss * .5 * edgeK;
   reflectedLight.indirectSpecular += bl * .06 * (1. - material.roughness);
   reflectedLight.indirectDiffuse += B.rgb * alb * uBounce * onIt * exp(-dh * 1.4) * (.55 - .45 * wn.y);
   if (uTL > 0.) reflectedLight.indirectDiffuse += alb * uWarm * uTL * (.35 + .65 * pow(1. - abs(nv), 1.5)) * smoothstep(-.1, .8, dh + .25);
-  if (uTorch.w > 0.) { float t = exp(-dot(vWP.xz - uTorch.xz, vWP.xz - uTorch.xz) * uTorch.y) * uTorch.w; reflectedLight.indirectDiffuse += alb * vec3(1., .93, .78) * t * 3.; }
-  reflectedLight.indirectDiffuse += alb * uFlash * (.55 + .45 * wn.y);
+  if (uTorch.w > 0.) { float t = exp(-dot(vWP.xz - uTorch.xz, vWP.xz - uTorch.xz) * uTorch.y) * uTorch.w; float tl = saturate(dot(wn, vec3(.74, .62, -.26)) * 1.05) * .8 + .07; reflectedLight.indirectDiffuse += alb * vec3(1., .93, .78) * t * tl * 2.7; }
+  reflectedLight.indirectDiffuse += alb * mix(uFlash, vec3(1.1, .97, .78) * dot(uFlash, vec3(.36, .4, .24)), uFair) * (.55 + .45 * wn.y);
 }`;
 const HAZE = /* glsl */ `
 { float d = length(vViewPosition), h = smoothstep(uHazeK.x, uHazeK.y, d) * uHazeK.w; gl_FragColor.rgb = mix(gl_FragColor.rgb, uHaze, h); }`;
@@ -124,18 +162,20 @@ const HAZE = /* glsl */ `
 const flat = (r, g) => { const t = new THREE.DataTexture(new Uint8Array([r, g, 255, 255]), 1, 1); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.needsUpdate = true; return t; }, WHITE = flat(255, 255), LEVEL = flat(128, 128), hash = (s) => { let h = 5381; for (let i = 0; i < s.length; i++) h = ((h * 33) ^ s.charCodeAt(i)) >>> 0; return h.toString(36); };
 // Turn a standard/physical material into one that uses the shared lighting. Materials whose code is the
 // same share one program, whatever their textures and colours: put anything that varies in `uniforms`.
-export function lit(m, { glow, extraPars = '', extraColor = '', extraVert = '', vertPars = '', extraEnd = '', extraLight = '', uniforms = {}, key = '', translucent = 0 } = {}) {
-  m.fog = false; m.userData.uniforms = uniforms; const code = hash(extraPars + extraColor + extraVert + vertPars + extraEnd + extraLight), tl = { value: translucent };
+export function lit(m, { glow, extraPars = '', extraColor = '', extraVert = '', vertPars = '', extraEnd = '', extraLight = '', uniforms = {}, key = '', translucent = 0, fair = 0 } = {}) {
+  m.fog = false; m.userData.uniforms = uniforms; const code = hash(extraPars + extraColor + extraVert + vertPars + extraEnd + extraLight), tl = { value: translucent }, fr = { value: fair };
   // A plain material gets blank textures, so it can use the same program as a textured one.
   if (code === EMPTY) { m.map ||= WHITE; m.normalMap ||= LEVEL; m.roughnessMap ||= WHITE; }
   const base = m.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, U, { uTL: tl }, uniforms); m.userData.shader = s;
+    Object.assign(s.uniforms, U, { uTL: tl, uFair: fr }, uniforms); m.userData.shader = s;
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${VARY}\n${vertPars}`).replace('#include <project_vertex>', `${extraVert}\n#include <project_vertex>\n${VERT}`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${PARS}\n${extraPars}`).replace('#include <color_fragment>', `#include <color_fragment>\n${extraColor}`).replace('#include <aomap_fragment>', LIGHT + extraLight).replace('#include <tonemapping_fragment>', `${extraEnd}\n${HAZE}\n${END}`);
   };
   m.customProgramCacheKey = () => `sendy${code === EMPTY && m.onBeforeCompile === base ? '' : key}${code}`; return m;
 }
 const EMPTY = hash('');
+// Whether a material has no code of its own and so shares a program with every other plain one.
+export const plain = (m) => m.customProgramCacheKey?.() === `sendy${EMPTY}`;
 export const std = (o, x) => lit(new THREE.MeshStandardMaterial(o), x);
 export const phys = (o, x) => lit(new THREE.MeshPhysicalMaterial(o), x);
 export const forget = (m) => m.dispose();

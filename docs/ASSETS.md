@@ -6,6 +6,8 @@ All scans, models and skies below are from [Poly Haven](https://polyhaven.com/li
 
 ## Textures (`public/tex`, built by `tools/build-textures.py`)
 
+`public/tex/s` holds half-size copies for the first visit and for Low. Run `python3 tools/build-first-textures.py` after changing one of those scans.
+
 | Scan | Author | Used for |
 |---|---|---|
 | [wood_table](https://polyhaven.com/a/wood_table) | Dimitrios Savva | table, fence, palm trunks |

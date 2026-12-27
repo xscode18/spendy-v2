@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { lit, forget, U } from '../shade.js';
-import { base, tex } from '../assets.js';
+import { base, tex, turn } from '../assets.js';
 import { V, at, merge, softBox } from '../common.js';
 
 // The last line is what Low drops: the finest octave costs a third of the noise and is lost at its resolution.
@@ -41,14 +41,14 @@ export function kit(scene, name, lamps, { reach = [16, 46], far = 0.16, shade = 
   /* ----- scanned props: [model, x, y, z, turn, scale, { rx, rz, blob, cast }] ----- */
   function props(list, over = {}) {
     const by = new Map(), E = new THREE.Euler(), Q = new THREE.Quaternion(), M = new THREE.Matrix4(); for (const p of list) by.set(p[0], [...(by.get(p[0]) || []), p]);
-    return Promise.all([...by].map(([id, spots]) => new Promise((done) => new GLTFLoader().load(`${base()}mdl/${id}.glb`, (g) => {
+    return Promise.all([...by].map(([id, spots]) => turn(`${base()}mdl/${id}.glb`).then(() => new Promise((done) => new GLTFLoader().load(`${base()}mdl/${id}.glb`, (g) => {
       if (gone) return done(); g.scene.updateMatrixWorld(true); g.scene.traverse((o) => {
         if (!o.isMesh) return; const s = o.material, pane = /glass/i.test(s.name), x = (pane && over[id]?.glass) || over[id] || {}, cut = !(pane && over[id]?.glass) && (s.transparent || s.alphaTest > 0); for (const k of ['map', 'normalMap']) if (s[k]) { maps.add(s[k]); s[k].anisotropy = 4; }
         const m = mat({ map: s.map, normalMap: s.normalMap, color: x.tint || s.color, roughness: x.rough ?? 0.72, metalness: x.metal || 0, side: s.side, alphaTest: cut ? 0.4 : 0 }, { key: `prop-${id}${cut ? 'a' : ''}${pane ? 'g' : ''}`, color: x.color || '', end: x.end || '' });
         const geo = o.geometry.clone(); geo.applyMatrix4(o.matrixWorld); const i = new THREE.InstancedMesh(geo, m, spots.length); spots.forEach(([, X, Y, Z, turn, k, q = {}], j) => i.setMatrixAt(j, M.compose(V(X, Y, Z), Q.setFromEuler(E.set(q.rx || 0, turn, q.rz || 0, 'YXZ')), V(k, k, k))));
         i.castShadow = x.cast !== false; i.receiveShadow = true; i.frustumCulled = false; i.name = id; group.add(i); o.geometry.dispose(); s.dispose();
       }); done();
-    }, undefined, () => { console.warn(`Model ${id} did not load`); done(); }))));
+    }, undefined, () => { console.warn(`Model ${id} did not load`); done(); })))));
   }
   /* ----- soft contact shadows: [x, y, z, width, depth, turn, strength] ----- */
   function blobs(list, colour = '#0b0a1c') {
@@ -69,10 +69,11 @@ export function kit(scene, name, lamps, { reach = [16, 46], far = 0.16, shade = 
       fragmentShader: `varying vec2 q; varying vec4 vA; uniform float time, glow; uniform vec3 haze; ${NOISE} void main(){ vec4 c = vec4(1.); ${frag} gl_FragColor = c;\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}` });
     const o = new THREE.Mesh(g, m); o.frustumCulled = false; o.renderOrder = order; group.add(o); return o;
   }
-  // Tongues of fire. spots: [x, y, z, width, height, seed]
-  const flames = (spots) => sprites(spots.length, (i) => [spots[i].slice(0, 4), [spots[i][4], spots[i][5], 0, 0]], 'S = vec2(a.w, b.x); P.y += b.x * .5; vA = vec4(b.y, b.x / a.w, 0., 0.);', /* glsl */ `
-    float t = time * 1.55 + vA.x * 17., y = q.y; vec2 p = vec2((q.x - .5) * 2., y); p.x += (n2(vec2(y * 2.6 - t * 1.4, vA.x * 9.)) - .5) * 1.1 * y; float w = pow(1. - y, .72) * smoothstep(-.02, .16, y) * .86; float n = fbm(vec2(p.x * 2.4 + vA.x * 31., y * vA.y * 1.5 - t * 1.9)); float d = w - abs(p.x) - (n - .34) * (.55 + y * 1.1); float f = smoothstep(0., .5, d);
-    vec3 k = mix(vec3(1.2, .16, .02), vec3(2.6, .92, .16), smoothstep(.05, .5, f)); k = mix(k, vec3(3.6, 2.5, 1.1), smoothstep(.55, 1., f) * (1. - y)); c = vec4(k * f * (1.1 - y * .5) * glow, 1.);`, { add: true, order: 4, upright: true });
+  // Tongues of fire. spots: [x, y, z, width, height, seed]. `solid` ones cover what is behind them, for fire seen
+  // against a bright sky, where added light would only turn white.
+  const flames = (spots, solid) => sprites(spots.length, (i) => [spots[i].slice(0, 4), [spots[i][4], spots[i][5], 0, 0]], 'S = vec2(a.w, b.x); P.y += b.x * .5; vA = vec4(b.y, b.x / a.w, 0., 0.);', /* glsl */ `
+    float t = time * 1.55 + vA.x * 17., y = q.y; vec2 p = vec2((q.x - .5) * 2., y); p.x += (n2(vec2(y * 2.6 - t * 1.4, vA.x * 9.)) - .5) * 1.1 * y; float w = pow(1. - y, .72) * smoothstep(-.02, .16, y) * .86; float n = fbm(vec2(p.x * 2.4 + vA.x * 31., y * vA.y * 1.5 - t * 1.9)); float d = w - abs(p.x) - (n - .34) * (.55 + y * ${solid ? '.62' : '1.1'}); float f = smoothstep(0., .5, d);
+    vec3 k = ${solid ? 'mix(vec3(2.7, .5, .03), vec3(3.6, .95, .07), smoothstep(.1, .5, f)); k = mix(k, vec3(5., 2.2, .3), smoothstep(.36, .8, f + (.4 - y) * .4)); k = mix(k, vec3(7.5, 5.6, 2.9), smoothstep(.62, 1., f) * smoothstep(.55, .04, y))' : 'mix(vec3(1.2, .16, .02), vec3(2.6, .92, .16), smoothstep(.05, .5, f)); k = mix(k, vec3(3.6, 2.5, 1.1), smoothstep(.55, 1., f) * (1. - y))'}; c = ${solid ? 'vec4(k * glow, smoothstep(.0, .75, f) * smoothstep(.0, .3, f) * smoothstep(1., .66, y) * .92)' /* gone before its own edge, so the sheets melt into one body */ : 'vec4(k * f * (1.1 - y * .5) * glow, 1.)'};`, { add: !solid, order: 4, upright: true });
   // Sparks that rise and wander. spots: origin [x, y, z], reach, lean
   const embers = (count, [x, y, z], reach, lean = 2, spread = 0.9) => sprites(count, () => [[x + (Math.random() - 0.5) * spread, y, z + (Math.random() - 0.5) * spread, Math.random()], [0.12 + Math.random() * 0.12, Math.random() * 6.3, 0.6 + Math.random() * 0.8, Math.random()]], `float k = fract(time * b.x + a.w); P.y += k * ${reach.toFixed(1)} * b.z; float s = k * k; P.x += sin(k * 9. + b.y) * .5 * k + ${lean.toFixed(1)} * s * b.z; P.z += cos(k * 7. + b.y * 2.) * .5 * k - s * 1.6; S = vec2(mix(.13, .05, k)); vA = vec4(smoothstep(0., .06, k) * (1. - k) * (.6 + .4 * sin(time * 9. + b.y * 5.)));`, 'float d = 1. - smoothstep(.0, .5, length(q - .5)); c = vec4(vec3(3.2, 1.15, .24) * d * d * vA.x * glow, 1.);', { add: true, order: 4 });
   // Smoke or steam: soft puffs that grow, drift and thin out. from: [x, y, z]

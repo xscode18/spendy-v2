@@ -122,7 +122,7 @@ The first line is only needed once. The test takes one to two minutes.
 
 ## 6. Add it to a home screen
 
-Needs the `https://` address from step 5. Open it once and wait about half a minute so everything is saved (about 12 MB).
+Needs the `https://` address from step 5. Open it once and wait about half a minute so it is saved (about 6 MB; 10 MB with all settings, which come along on Wi-Fi or once the game is on the home screen).
 
 - **iPhone:** in Safari tap **Share**, then **Add to Home Screen**.
 - **Android:** in Chrome open the menu, then **Add to Home screen** or **Install app**.

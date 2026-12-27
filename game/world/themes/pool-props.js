@@ -19,13 +19,13 @@ export function hose(x, y, z, tail) {
   return { rubber: g, brass: tint(nozzle, '#c79a45') };
 }
 
-/* ----- skateboard, belly up so its painted underside shows ----- */
-export function skateboard(x, y, z, turn, tip = 0) {
+/* ----- skateboard, stood on its tail against a wall behind it, so its painted underside shows ----- */
+export function skateboard(x, y, z, lean = 0.2) {
   const g = new THREE.BoxGeometry(1.36, 0.1, 5.3, 12, 1, 44), p = g.attributes.position;
   for (let i = 0; i < p.count; i++) { const Z = p.getZ(i), a = Math.abs(Z), e = clamp((a - 1.95) / 0.7), w = Math.sqrt(1 - e * e * 0.985); p.setX(i, p.getX(i) * w); p.setY(i, p.getY(i) + Math.max(0, a - 1.6) ** 1.6 * 0.42 + (p.getX(i) / 0.68) ** 2 * 0.05); } g.computeVertexNormals();
   paint(g, (X, Y, Z, nx, ny) => { if (ny > 0.4) return '#20222b'; if (Math.abs(ny) < 0.4) return '#c99c62'; const b = Z + Math.abs(X) * 0.9; return b > 1.5 ? '#c8172c' : b > 1.22 ? '#f3ead9' : b > -0.9 ? '#1f8aa0' : b > -1.18 ? '#f3ead9' : b > -1.46 ? '#f3b52e' : '#0b1a47'; });
   const soft = [g], hard = []; for (const s of [-1, 1]) { hard.push(at(softBox(0.42, 0.2, 0.6, 0.05), 0, -0.14, s * 1.45), at(new THREE.CylinderGeometry(0.055, 0.055, 1.24, 8), 0, -0.3, s * 1.45, 0, 0, Math.PI / 2)); for (const q of [-1, 1]) soft.push(tint(at(lathe([[0.05, -0.16], [0.18, -0.16], [0.215, -0.1], [0.215, 0.1], [0.18, 0.16], [0.05, 0.16]], 16), q * 0.5, -0.3, s * 1.45, 0, 0, Math.PI / 2), '#f1dfb6')); }
-  const place = (h) => at(at(h, 0, 0, 0, 0, 0, Math.PI + tip), x, y, z, 0, turn); return { painted: soft.map(place), metal: hard.map((h) => tint(place(h), '#c6cbd2')) };
+  const place = (h) => at(h, x, y + 2.62 * Math.cos(lean), z, -Math.PI / 2 - lean); return { painted: soft.map(place), metal: hard.map((h) => tint(place(h), '#c6cbd2')) };
 }
 
 /* ----- kettle grill on the patio ----- */
@@ -59,7 +59,7 @@ export function moth(home) {
 export function dryLeaves(n, floorY, spots) {
   const [c, g] = T.make(64, 128); g.translate(32, 64); const f = g.createLinearGradient(-26, 0, 26, 0); f.addColorStop(0, '#b9b0a2'); f.addColorStop(0.5, '#f6efe2'); f.addColorStop(1, '#cfc6b6'); g.fillStyle = f; g.beginPath(); g.moveTo(0, -60); g.bezierCurveTo(34, -30, 30, 26, 0, 48); g.bezierCurveTo(-30, 26, -34, -30, 0, -60); g.fill(); g.strokeStyle = '#7d705c'; g.lineWidth = 3; g.beginPath(); g.moveTo(0, -56); g.lineTo(0, 62); g.stroke(); g.lineWidth = 1.4; for (let y = -34; y < 36; y += 13) for (const s of [-1, 1]) { g.beginPath(); g.moveTo(0, y + 8); g.lineTo(s * 20, y - 6); g.stroke(); }
   const q = new THREE.PlaneGeometry(0.36, 0.72, 2, 4); q.rotateX(-Math.PI / 2); const p = q.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, 0.03 + (p.getX(i) / 0.18) ** 2 * 0.07 + (p.getZ(i) / 0.36) ** 2 * 0.1); q.computeVertexNormals();
-  const R = rng(77), O = new THREE.Object3D(), m = new THREE.InstancedMesh(q, std({ map: T.tex(c), alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.8 }, { key: 'dry' }), n), tones = ['#a8622c', '#c98a3c', '#7d4a2a', '#b5512b', '#8d7a3c', '#d1a04e'];
+  const R = rng(77), O = new THREE.Object3D(), m = new THREE.InstancedMesh(q, std({ map: T.tex(c, { aniso: 2 }), alphaTest: 0.5, alphaToCoverage: true, side: THREE.DoubleSide, roughness: 0.8 }, { key: 'dry' }), n), tones = ['#a8622c', '#c98a3c', '#7d4a2a', '#b5512b', '#8d7a3c', '#d1a04e'];
   for (let i = 0; i < n; i++) { const s = spots[i % spots.length], a = R() * 6.283, r = Math.sqrt(R()) * s[2]; O.position.set(s[0] + Math.cos(a) * r * (s[3] || 1), floorY + (s[4] || 0) + R() * 0.03, s[1] + Math.sin(a) * r); O.rotation.set((R() - 0.5) * 0.5, R() * 6.283, (R() - 0.5) * 0.7); O.scale.setScalar(0.7 + R() * 0.75); O.updateMatrix(); m.setMatrixAt(i, O.matrix); m.setColorAt(i, col.set(tones[(R() * 6) | 0])); } m.frustumCulled = false; m.receiveShadow = false; return m;
 }
 

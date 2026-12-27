@@ -1,5 +1,6 @@
 // Little drawings used on buttons and labels: party cups in any style, dice, and a painted view of each setting.
 import { mix } from './dom.js';
+import { pale } from '../features/catalog.js';
 let n = 0;
 const star = (x, y, r, k = 0.42) => { let d = ''; for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + (i * Math.PI) / 5, q = i % 2 ? r * k : r; d += `${i ? 'L' : 'M'}${(x + Math.cos(a) * q).toFixed(1)} ${(y + Math.sin(a) * q).toFixed(1)}`; } return `${d}Z`; };
 const CREAM = '#f6ecd8', INK = '#131f4a', GOLD = '#f3b52e';
@@ -55,7 +56,7 @@ export function cup(color, style = {}, letter = '', cls = '') {
   const s = style || {}, id = `cu${n++}`, pick = (set, k) => (set[s[k]] || set.none)(color), crowned = s.hat && s.hat !== 'none' && s.hat !== 'shades', trail = s.trail && s.trail !== 'none';
   const body = 'M11.5 28h41l-5 51.5q-.3 2.5-3 2.5h-25q-2.7 0-3-2.5z', size = letter.length > 1 ? 17 : 23;
   const art = `${s.straw && s.straw !== 'none' ? pick(STRAW, 'straw') : ''}${s.lid === 'dome' || s.lid === 'flat' ? '' : `<ellipse cx="32" cy="27" rx="21.5" ry="4.2" fill="${mix(color, 0.25)}"/><ellipse cx="32" cy="27.5" rx="18.5" ry="2.8" fill="#e8a13a"/>`}<path d="${body}" fill="${color}"/><g clip-path="url(#${id})">${pick(PATTERN, 'pattern')}<path d="M10 28h11l3 54H12z" fill="#fff" opacity=".2"/><path d="M42 28h14v54H39z" fill="#0a0620" opacity=".24"/><path d="M8 34.5h48M8 74.5h48" stroke="#0a0620" stroke-width="1.3" opacity=".28"/><path d="M8 36h48M8 76h48" stroke="#fff" stroke-width="1.1" opacity=".34"/></g>`
-    + `${s.sticker && s.sticker !== 'none' ? pick(STICKER, 'sticker') : letter ? `<text x="32" y="${53 + size * 0.36}" font-size="${size}" text-anchor="middle" font-family="Alfa Slab One,Rockwell,serif" fill="#fff6e6" stroke="${mix(color, -0.55)}" stroke-width="3.5" paint-order="stroke" stroke-linejoin="round">${letter.replace(/[<>&]/g, '')}</text>` : ''}`
+    + `${s.sticker && s.sticker !== 'none' ? pick(STICKER, 'sticker') : letter ? `<text x="32" y="${53 + size * 0.36}" font-size="${size}" text-anchor="middle" font-family="Alfa Slab One,Rockwell,serif" fill="${pale(color) ? INK : '#fff6e6'}" stroke="${pale(color) ? '#fff6e6' : mix(color, -0.55)}" stroke-width="3.5" paint-order="stroke" stroke-linejoin="round">${letter.replace(/[<>&]/g, '')}</text>` : ''}`
     + `<path d="M9.5 25.5h45q1.5 0 1.2 1.5l-.4 2q-.2 1.2-1.6 1.2H10.3q-1.4 0-1.6-1.2l-.4-2q-.3-1.5 1.2-1.5z" fill="${mix(color, 0.16)}"/><path d="M10 27h26" stroke="#fff" stroke-width="1.3" opacity=".6" stroke-linecap="round"/>${pick(LID, 'lid')}${pick(HAT, 'hat')}`;
   return `<svg class="cup ${cls}" viewBox="${crowned || s.lid === 'dome' || (s.straw && s.straw !== 'none') || trail ? '0 0 64 85' : '0 12 64 73'}" aria-hidden="true" focusable="false"><defs><clipPath id="${id}"><path d="${body}"/></clipPath></defs>${trail ? `${pick(TRAIL, 'trail')}<g transform="translate(18 -2) rotate(14 32 60) scale(.8)">${art}</g>` : art}</svg>`;
 }

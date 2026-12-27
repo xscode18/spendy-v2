@@ -1,5 +1,5 @@
 // Small helpers every screen uses, plus the textures the stylesheet needs.
-import { base } from '../world/assets.js';
+import { base, picture } from '../world/assets.js';
 import { SKINS } from './skins.data.js';
 
 export function h(tag, props = {}, ...kids) {
@@ -22,7 +22,7 @@ let baked = null;
 export function skins() {
   if (typeof document === 'undefined' || !document.documentElement) return;
   const css = document.documentElement.style, at = (p) => { try { return new URL(base() + p, document.baseURI).href; } catch { return base() + p; } };
-  for (const [k, f] of Object.entries(SCANS)) css.setProperty(`--t-${k}`, `url("${at(`tex/${f}.webp`)}")`);
+  for (const [k, f] of Object.entries(SCANS)) { const set = (p) => css.setProperty(`--t-${k}`, `url("${at(p)}")`); set(picture(f, set)); }
   if (!baked) {
     const blobs = typeof URL.createObjectURL === 'function' && typeof Blob !== 'undefined' && typeof atob === 'function'; baked = {};
     for (const [k, b64] of Object.entries(SKINS)) baked[k] = blobs ? URL.createObjectURL(new Blob([Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))], { type: 'image/webp' })) : `data:image/webp;base64,${b64}`;
@@ -32,17 +32,47 @@ export function skins() {
 
 /* ----- colour ----- */
 const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) || 0);
-const lum = (c) => { const [r, g, b] = c.map((v) => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
 export const mix = (hex, k) => `rgb(${rgb(hex).map((v) => Math.round(k < 0 ? v * (1 + k) : v + (255 - v) * k)).join(' ')})`;
-const deeps = new Map();
-// The player's colour, darkened just enough for cream letters to read on it.
-export function deep(hex) {
-  if (deeps.has(hex)) return deeps.get(hex); const c = rgb(hex); let k = 0.86, v;
-  do { v = c.map((x) => Math.round(x * k)); k -= 0.04; } while (0.9 / (lum(v) + 0.05) < 4.7 && k > 0.2);
-  const s = `rgb(${v.join(' ')})`; deeps.set(hex, s); return s;
-}
 // Shrinks a line of text until it fits, then lets it wrap.
 export function fit(el, max, min) { let s = max; el.style.fontSize = `${s}px`; el.style.whiteSpace = 'nowrap'; while (el.scrollWidth > el.clientWidth + 1 && s > min) { s -= 1; el.style.fontSize = `${s}px`; } if (el.scrollWidth > el.clientWidth + 1) el.style.whiteSpace = 'normal'; }
+// A quick second tap in the same place is a double tap, so it belongs to the button that was pressed first.
+// If something else has slid under the finger by then (Stop where Start was, the next name in a list, the
+// board behind a card), that tap is dropped. Tapping one button fast still counts every time, and presses
+// that do not come from a pointer, such as a keyboard or a screen reader, always act at once.
+export function oneTap(root, gap = 600, near = 40) {
+  let last = null, down = null; const eat = (e) => { e.stopImmediatePropagation(); if (e.type === 'click') e.preventDefault(); };
+  const control = (t) => t.closest?.('button') || (t.matches?.('.s-modal') ? t : null);
+  root.addEventListener('pointerdown', (e) => {
+    const again = last && e.timeStamp - last.t < gap && Math.hypot(e.clientX - last.x, e.clientY - last.y) < near;
+    down = { x: e.clientX, y: e.clientY, film: root.classList.contains('s-cine'), drop: !!e.target.closest?.('.out') || !!(again && control(e.target) !== last.el) }; if (down.drop) eat(e);
+  }, true);
+  root.addEventListener('click', (e) => {
+    const d = down; down = null; if (!d) return; if (d.drop) { eat(e); return; }
+    const el = control(e.target); if (el || d.film) last = { el, x: d.x, y: d.y, t: e.timeStamp };
+  }, true);
+  // Holding Enter must not press whatever takes the button's place either.
+  root.addEventListener('keydown', (e) => { down = null; if (e.repeat && e.key === 'Enter' && e.target.closest?.('button')) e.preventDefault(); }, true);
+}
+// A row that is turned in pages of whole items (the stylesheet sizes them so none is ever cut), with a dot for
+// each page. `show` turns to the page an item is on; the chosen one is shown the first time the row is laid out.
+export function pager(el, chosen) {
+  const dots = h('div', { class: 's-dots', 'aria-hidden': 'true' }); let shown = false;
+  const show = (item, smooth) => { const all = [...el.children], i = all.indexOf(item), step = all[1] ? all[1].offsetLeft - all[0].offsetLeft : 0; if (i < 0 || !step || !el.clientWidth) return; const per = Math.max(1, Math.round(el.clientWidth / step)), to = Math.min(Math.floor(i / per) * per * step, el.scrollWidth - el.clientWidth); if (smooth && el.scrollTo) el.scrollTo({ left: to, behavior: 'smooth' }); else el.scrollLeft = to; };
+  const mark = () => {
+    const m = el.scrollWidth - el.clientWidth, n = m > 4 ? Math.ceil(el.scrollWidth / el.clientWidth - 0.05) : 1, k = n > 1 ? Math.round((el.scrollLeft / m) * (n - 1)) : 0; if (!shown && el.clientWidth) { shown = true; const c = chosen?.(); if (c) show(c); }
+    if (dots.children.length !== n) dots.replaceChildren(...Array.from({ length: n }, () => h('i'))); dots.classList.toggle('off', n < 2); [...dots.children].forEach((d, i) => d.classList.toggle('on', i === k));
+  };
+  el.addEventListener('scroll', mark, { passive: true }); new ResizeObserver(mark).observe(el); return { dots, mark, show };
+}
+// Marks which ends of a scrolling column have more beyond them, so the stylesheet can fade those.
+export function ends(el) { const mark = () => { el.classList.toggle('past', el.scrollTop > 6); el.classList.toggle('more', el.scrollTop < el.scrollHeight - el.clientHeight - 6); }; el.addEventListener('scroll', mark, { passive: true }); const o = new ResizeObserver(mark); o.observe(el); for (const c of el.children) o.observe(c); return mark; }
+// Where a long column is cut off at the bottom. Rows are given a little more (or less) air, so that the cut falls through the
+// middle of a plain row or just under a heading: then it is plain that there is more, and no button or picture is left cut in half.
+export function trim(el, pane) {
+  el.style.removeProperty('--air'); if (!el.clientHeight || el.scrollTop > 4 || pane.scrollHeight <= el.clientHeight) return; const foot = el.getBoundingClientRect().bottom, all = [...pane.querySelectorAll('.s-list li,.s-toggle,.s-slide,h3')]; let n = 0, best = null;
+  for (const x of all) { const q = x.getBoundingClientRect(), head = x.tagName === 'H3', need = head ? foot - q.bottom - 18 : foot - (q.top + q.height / 2), k = n + (head ? 0 : 0.5), each = k ? need / k : need ? 99 : 0; if (!head) n++; if (each > -5 && each < 20 && (!best || Math.abs(each) < Math.abs(best))) best = each; }
+  if (best) el.style.setProperty('--air', `${best.toFixed(2)}px`);
+}
 // Arrow keys move along a row of choices, as they do on any radio group or tab list.
 export function arrows(box, sel) {
   box.addEventListener('keydown', (e) => {

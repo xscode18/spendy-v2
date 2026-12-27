@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useRef } from 'react';
-import { bootHtml } from './boot.mjs';
+import { bootHtml, stepBack } from './boot.mjs';
 import { native, prepareNative } from './native';
 import { keepOffline } from './offline';
 
@@ -14,12 +14,12 @@ export default function Page() {
       if (native()) await prepareNative();
       const { mount } = await import('./game');
       if (gone || !root.current) return;
-      // The loading screen covers the game's own one, and lifts once the first frame is on screen.
-      game = await mount(root.current);
+      // The lobby opens first, in front of the loading screen. That one goes once the table has appeared over it.
+      const boot = document.getElementById('boot');
+      game = await mount(root.current, { onLobby: (top: number, bottom: number) => stepBack(boot, top, bottom) });
       if (gone) { game?.dispose(); return; }
       w.__sendy = game;
-      const boot = document.getElementById('boot');
-      boot?.classList.add('out'); setTimeout(() => boot?.classList.add('gone'), 700);
+      if (!boot?.classList.contains('under')) boot?.classList.add('out'); setTimeout(() => boot?.classList.add('gone'), 700);
       if (!native()) keepOffline();
     })().catch((e) => { console.error(e); w.sendyFail?.(); });
     return () => { gone = true; game?.dispose(); };

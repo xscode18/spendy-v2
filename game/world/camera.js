@@ -4,9 +4,10 @@ import * as THREE from 'three';
 import { V, clamp, lerp, deg, damp, SHELF_Y, SHELF_Z, tilePos, groundAt } from './common.js';
 
 export function createCamera(ctx) {
-  const camera = new THREE.PerspectiveCamera(33, 1, 0.5, 260);
+  // The lobby is shot on a wider lens, so the whole name, the board and the sky fit in half a portrait screen.
+  const LENS = 33, WIDE = 46, LOBBY = 21.5, camera = new THREE.PerspectiveCamera(LENS, 1, 0.5, 260); let lens = LENS;
   const cam = { p: V(0, 4, 20), t: V(0, 1, 0), gp: V(0, 4, 20), gt: V(0, 1, 0), vp: V(), vt: V(), time: 0.5, yaw: 0, pitch: 0, peek: 0, trauma: 0, k: V(), kv: V(), push: 0, pushV: 0, pushTo: 0 };
-  let shot = null, safe = { top: 70, bottom: 120 }, calm = false, W = 1, H = 1, time = 0, free = null, cut = false, since = 0, tense = 0, tenseTo = 0, dodge = 0;
+  let shot = null, safe = { top: 70, bottom: 120 }, calm = false, W = 1, H = 1, time = 0, free = null, cut = false, shift = 0, shiftTo = 0, since = 0, tense = 0, tenseTo = 0, dodge = 0;
   const d = V(), f = V(), r = V(), u = V(), q = V(), t = V(), look = V(), UP = V(0, 1, 0), sway = () => (calm ? 0 : 1);
 
   // Finds the closest camera for which every point is inside the part of the screen the interface leaves
@@ -14,7 +15,7 @@ export function createCamera(ctx) {
   const pts = Array.from({ length: 6 }, () => V()); let np = 0; const pt = (x, y, z) => { pts[np++].set(x, y, z); };
   function fit(list, pitch, yaw, sideK = 0.95, align = 0, n = list.length, op = V(), ot = V()) {
     d.set(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)); f.copy(d).negate(); r.crossVectors(f, UP).normalize(); u.crossVectors(r, f);
-    const tv = Math.tan((camera.fov * deg) / 2), th = tv * camera.aspect, yb = -1 + (2 * safe.bottom) / H, yt = Math.max(yb + 0.25, 1 - (2 * safe.top) / H); t.set(0, 0, 0); for (let i = 0; i < n; i++) t.add(list[i]); t.divideScalar(n); let D = 16;
+    const tv = Math.tan((lens * deg) / 2), th = tv * camera.aspect, yb = -1 + (2 * safe.bottom) / H, yt = Math.max(yb + 0.25, 1 - (2 * safe.top) / H); t.set(0, 0, 0); for (let i = 0; i < n; i++) t.add(list[i]); t.divideScalar(n); let D = 16;
     for (let i = 0; i < 24; i++) {
       let x0 = 9, x1 = -9, y0 = 9, y1 = -9; for (let j = 0; j < n; j++) { q.copy(list[j]).sub(t).addScaledVector(d, -D); const z = Math.max(0.5, q.dot(f)), x = q.dot(r) / z / th, y = q.dot(u) / z / tv; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
       const room = Math.max(0, (yt - yb - (y1 - y0)) / 2) * align; t.addScaledVector(r, ((x0 + x1) / 2) * D * th).addScaledVector(u, ((y0 + y1) / 2 - (yb + yt) / 2 - room) * D * tv); D = clamp(D * Math.max((x1 - x0) / (2 * sideK), (y1 - y0) / (yt - yb)) ** 0.85, 3, 90);
@@ -25,33 +26,52 @@ export function createCamera(ctx) {
   const subject = () => { const c = ctx.cups.get(shot.id); if (!c) return null; tilePos(c.tile, look); return c; };
 
   const SHOTS = {
-    lobby() { pt(-3.4, 0, 5.7); pt(3.4, 0, 5.7); pt(-3.3, 3.3, 5.7); pt(3.3, 3.3, 5.7); pt(0, -0.3, 8.7); aim(8 * deg, Math.sin(time * 0.25) * 0.08 + cam.yaw, 0.97, -0.8); },
-    board() { pt(-3.35, 0, 1.2); pt(3.35, 0, 1.2); pt(-3.1, SHELF_Y + 1.5, SHELF_Z); pt(3.1, SHELF_Y + 1.5, SHELF_Z); aim((44 + cam.pitch * 20) * deg, Math.sin(time * 0.21) * 0.014 + cam.yaw, 0.985, 0); },
+    // High enough to look down onto the tiles, so the first screen shows what the board is. The words on the giant cup clear the tag at the top.
+    lobby() { pt(-3.7, 0, 5.7); pt(3.7, 0, 5.7); pt(0, 7.0, -10.2); pt(0, -0.3, 8.7); aim((LOBBY + cam.pitch * 8) * deg, Math.sin(time * 0.25) * 0.05 + cam.yaw, 0.97, -0.9); },
+    board() { pt(-3.35, 0, 1.2); pt(3.35, 0, 1.2); pt(-3.1, SHELF_Y + 1.5, SHELF_Z); pt(3.1, SHELF_Y + 1.5, SHELF_Z); aim((49 + cam.pitch * 20) * deg, Math.sin(time * 0.21) * 0.014 + cam.yaw, 0.985, 0); },
     // Starts on the whole tray, follows the die across it, and closes in as it settles.
     dice() { const z = ctx.diePos, on = z && !calm ? 1 : 0, k = on * (ctx.dieK || 0), x = on * clamp(z?.x || 0, -2.2, 2.2), w = lerp(2.95, 2.0, k * k * on), mx = clamp(x * (0.2 + 0.55 * k), -1.1, 1.1), mz = on * clamp((z?.z ?? 3) - 3, -1.4, 1.4) * 0.45 * k; pt(-w + mx, 0, lerp(5.1, 4.5, k * on) + mz); pt(w + mx, 0, lerp(5.1, 4.5, k * on) + mz); pt(-w + mx, 0.6, lerp(0.6, 1.5, k * on) + mz); pt(w + mx, 1.2, lerp(0.6, 1.5, k * on) + mz); aim((52 + 5 * k * on) * deg, mx * 0.09 + cam.yaw, 0.97, -0.35); },
-    cup() { const c = subject(); if (!c) return; const o = c.root.position, x = clamp(lerp(o.x, look.x, c.busy ? 0.35 : 0), -1.5, 1.5), y = c.busy ? look.y : o.y, z = o.z; pt(x - 2.3, y - 0.4, z + 1.5); pt(x + 2.3, y - 0.4, z + 1.5); pt(x, y + 1.9, z - 2.4); pt(x, y + 1.6, z); aim((33 + cam.pitch * 20) * deg, x * -0.08 + Math.sin(time * 0.19) * 0.022 + cam.yaw, 0.97, -0.7); },
-    close() { const c = subject(); if (!c) return; const o = c.root.position, x = clamp(o.x, -2.4, 2.4), y = look.y, z = o.z; pt(x - 1.3, y - 0.25, z + 0.6); pt(x + 1.3, y - 0.25, z + 0.6); pt(x, y + 1.95, z); aim((23 + cam.pitch * 20) * deg, x * -0.1 + dodge + Math.sin(time * 0.3) * 0.02 + cam.yaw, 0.95, -0.2); },
-    // Everyone's cups in the air, seen from just above so you look into the drinks.
-    toast() { const o = ctx.toast, R = (ctx.toastR || 1) + 0.3; pt(o.x - R, o.y, o.z + R); pt(o.x + R, o.y, o.z + R); pt(o.x - R, o.y + 1.7, o.z); pt(o.x + R, o.y + 1.7, o.z); pt(o.x, o.y - 0.8, o.z); aim(38 * deg, Math.sin(time * 0.3) * 0.03 + cam.yaw, 0.86, -0.1); },
-    // Swings round and rises while the winner lands, then drifts.
-    win() { const k = calm ? 1 : 1 - Math.exp(-since * 1.15), z = calm ? 1 : 1 - Math.exp(-since * 0.8); pt(-3.1, SHELF_Y - 0.5, SHELF_Z + 1); pt(3.1, SHELF_Y - 0.5, SHELF_Z + 1); pt(-2.5, lerp(7, 7.9, z), -11); pt(2.5, lerp(7, 7.9, z), -11); aim(lerp(20, 6.5, k) * deg, lerp(-0.62, 0, k) + Math.sin(time * 0.3) * 0.15 * k * sway() + cam.yaw, 0.97, 0); },
+    // Never half a tile beside the cup and never half a name. From the third row up that is the whole row with the whole name
+    // above it. On the first two the name is right out of the picture, and four tiles of the row fit, with the way ahead on the longer side.
+    cup() {
+      const c = subject(); if (!c) return;
+      // Going back down the board: both rows from edge to edge with a cup's width to spare, held still from before it tips over
+      // until it has landed, so the turn at the end of a row never happens at the edge of the picture.
+      const m = ctx.slide; if (m?.id === c.id) { tilePos(m.from, q); const x = q.x, y = q.y, z = q.z; tilePos(m.to, q); pt(-3.3, q.y, q.z + 0.3); pt(3.3, q.y, q.z + 0.3); pt((x + q.x) / 2, q.y - 0.4, q.z + 1.1); pt(-3.1, y + 1.4, z - 0.9); pt(3.1, y + 1.4, z - 0.9); aim(41 * deg, cam.yaw, 0.985, -0.35); return; }
+      const row = Math.floor(c.tile / 5), high = row > 1, o = c.root.position, side = Math.abs(look.x) < 0.1 ? (row % 2 ? -1 : 1) : Math.sign(look.x), x = (high ? side * 0.04 : side * 0.6) + (ctx.lean || 0) * 0.7, half = high ? 2.96 : 2.44, y = c.busy ? look.y : o.y, z = o.z;
+      pt(x - half, y - 0.4, z + (high ? 0.5 : 0.75)); pt(x + half, y - 0.4, z + (high ? 0.5 : 0.75)); pt(x, y - 0.4, z + 1.5); if (high) { pt(-3.3, SHELF_Y + 1.55, SHELF_Z); pt(3.3, SHELF_Y + 1.55, SHELF_Z); } else { pt(x, y + 1.9, z - 2.4); pt(x, y + 1.6, z); }
+      aim(((high ? 41 : row ? 47.5 : 43) + cam.pitch * 20) * deg, (high ? side * 0.035 : clamp(Math.atan2(x, z - SHELF_Z), -0.14, 0.14)) + Math.sin(time * 0.19) * 0.012 + cam.yaw, 0.985, high ? -0.4 : -0.7); // low enough for the words on the giant cup to clear the bar at the top
+    },
+    close() { const c = subject(); if (!c) return; const o = c.root.position, m = ctx.lean || 0, x = clamp(o.x, -2.4, 2.4) + m * 0.55, half = 1.3 + Math.abs(m) * 0.3, y = look.y, z = o.z; pt(x - half, y - 0.25, z + 0.6); pt(x + half, y - 0.25, z + 0.6); pt(x, y + 1.95, z); aim((23 + (ctx.pour || 0) * 13 + cam.pitch * 20) * deg, x * -0.1 + dodge + Math.sin(time * 0.3) * 0.02 + cam.yaw, 0.95, -0.2); },
+    // Two cups about to trade places: both tiles, with air above for the higher one. It depends on nothing that moves, so
+    // the distance holds still from take-off to landing.
+    pair() { let x0 = 9, x1 = -9, lo = null, hi = null; for (const id of shot.id) { const c = ctx.cups.get(id); if (!c) return; tilePos(c.tile, q); x0 = Math.min(x0, q.x); x1 = Math.max(x1, q.x); if (!lo || q.z > lo.z) lo = q.clone(); if (!hi || q.z < hi.z) hi = q.clone(); } const x = clamp((x0 + x1) / 2, -1.2, 1.2), w = Math.max(2.3, (x1 - x0) / 2 + 1.25); pt(x - w, lo.y - 0.3, lo.z + 0.9); pt(x + w, lo.y - 0.3, lo.z + 0.9); pt(x - w, hi.y + 1.3, hi.z); pt(x + w, hi.y + 1.3, hi.z); pt((lo.x + hi.x) / 2, (lo.y + hi.y) / 2 + 3.3, (lo.z + hi.z) / 2 + 0.6); aim(43 * deg, x * -0.05 + cam.yaw, 0.96, -0.2); },
+    // Everyone's cups in the air, seen from well above, so you look into the drinks and see every lip meet.
+    toast() { const o = ctx.toast, R = (ctx.toastR || 1) + 0.3; pt(o.x - R, o.y, o.z + R); pt(o.x + R, o.y, o.z + R); pt(o.x - R, o.y + 1.7, o.z); pt(o.x + R, o.y + 1.7, o.z); pt(o.x, o.y - 0.8, o.z); aim(54 * deg, Math.sin(time * 0.3) * 0.03 + cam.yaw, 0.86, -0.1); },
+    // Swings round and pulls back while the winner lands, then drifts. It ends on the whole name with the winner on its
+    // last letter, taken from the left: the giant cup stands whole behind the name and open sky is left behind the winner.
+    // It stays tight on the leap, a little ahead of the cup so it never runs out of the picture, and only opens up to the whole name once the winner is down.
+    win() { const k = calm ? 1 : 1 - Math.exp(-since * 1.15), z = calm ? 1 : 1 - Math.exp(-Math.max(0, since - 0.95) * 1.5), o = ctx.podium, yaw = lerp(-0.75, -0.24, k) + Math.sin(time * 0.3) * 0.03 * k * sway(), top = o.y + 2.13 + 2.55 * (ctx.cups.get(shot.id)?.g.userData.tall || 0) + 0.55; pt(lerp(1.6, -3.8, z), SHELF_Y - 0.16, SHELF_Z + 0.5); pt(lerp(5, 3.42, z), SHELF_Y - 0.16, SHELF_Z + 0.5); pt(o.x - 0.8, top, o.z); pt(o.x + 1.28, top, o.z); aim(lerp(20, 7, k) * deg, yaw + cam.yaw, 0.985, -0.6); },
   };
   // For the close-up: the smallest turn that keeps other cups from standing in front of the drinker.
   function clearView(id) {
     const me = ctx.cups.get(id); if (!me) return 0; tilePos(me.tile, look); let best = 0, low = 1e9; for (const a of [0.12, -0.12, 0.3, -0.3, 0.46, -0.46]) { let s = Math.abs(a) * 0.5; const yaw = clamp(look.x, -2.4, 2.4) * -0.1 + a, dx = Math.sin(yaw), dz = Math.cos(yaw); for (const o of ctx.cups.values()) { if (o === me) continue; tilePos(o.tile, q); const x = (o.tile === me.tile ? o.root.position.x : q.x) - me.root.position.x, z = (o.tile === me.tile ? o.root.position.z : q.z) - me.root.position.z, along = x * dx + z * dz, off = Math.abs(x * dz - z * dx); if (along > 0.1 && along < 3) s += clamp(1 - off / 0.62) * (along < 1.6 ? 2 : 0.7); } if (s < low) { low = s; best = a; } } return best;
   }
-  function goal() { if (free) { cam.gp.copy(free.p); cam.gt.copy(free.t); return; } if (!shot) return; np = 0; SHOTS[shot.name](); }
-  function snap() { goal(); cam.p.copy(cam.gp); cam.t.copy(cam.gt); cam.vp.set(0, 0, 0); cam.vt.set(0, 0, 0); }
+  function goal() { if (free) { cam.gp.copy(free.p); cam.gt.copy(free.t); return; } if (!shot) return; np = 0; lens = shot.name === 'lobby' ? WIDE : LENS; SHOTS[shot.name](); }
+  function zoom(v) { if (Math.abs(v - camera.fov) < 1e-3) return; camera.fov = v; camera.updateProjectionMatrix(); cam.onLens?.(); }
+  function snap() { goal(); cam.p.copy(cam.gp); cam.t.copy(cam.gt); zoom(lens); cam.vp.set(0, 0, 0); cam.vt.set(0, 0, 0); }
+  // Slides the picture sideways by this many pixels without squeezing it, so it stays centred in what a panel at the side leaves free.
+  function slide(v) { shift = v; if (v) camera.setViewOffset(W, H, v, 0, W, H); else if (camera.view) camera.clearViewOffset(); }
   return {
-    camera, cam, fit, get shot() { return shot; }, get focus() { return cam.p.distanceTo(cam.t) * (1 - cam.push); }, get calm() { return calm; },
+    camera, cam, fit, get shift() { return shiftTo; }, setShift(v, now) { shiftTo = v; if ((now || calm) && v !== shift) slide(v); }, get shot() { return shot; }, get free() { return !!free; }, get since() { return since; }, get focus() { return cam.p.distanceTo(cam.t) * (1 - cam.push); }, get calm() { return calm; },
     look(name, id, s = 0.42) { const same = shot && shot.name === name && shot.id === id; if (name === 'close') dodge = clearView(id); if (!same || name === 'win') since = 0; shot = { name, id }; cam.time = s; cam.pitch = 0; cam.yaw = 0; cam.pushTo = 0; if (calm && !same) cut = true; },
     setSafe(top, bottom) { safe.top = top; safe.bottom = bottom; }, setCalm(v) { calm = v; if (v) { cam.trauma = 0; cam.k.set(0, 0, 0); cam.kv.set(0, 0, 0); cam.push = cam.pushV = cam.pushTo = 0; } }, setFree(v) { free = v; },
     shake(k) { if (!calm && k > 0.05) cam.trauma = Math.min(1, cam.trauma + k); }, kick(x, y, z) { if (!calm) cam.kv.add(q.set(x, y, z).multiplyScalar(30)); }, push(k) { if (!calm) cam.pushTo = k; }, tense(k) { tenseTo = k; },
     peek(dx, dy) { cam.yaw = clamp(cam.yaw - dx * 0.006, -0.7, 0.7); cam.pitch = clamp(cam.pitch + dy * 0.004, -0.55, 0.9); cam.peek = 2.4; },
-    size(w, h) { W = w; H = h; camera.aspect = w / h; camera.updateProjectionMatrix(); }, snap,
+    size(w, h) { W = w; H = h; camera.aspect = w / h; slide(shift); camera.updateProjectionMatrix(); }, snap,
     step(dt, now) {
-      time = calm ? 0 : now; since += dt; if (cam.peek > 0) cam.peek -= dt; else { cam.yaw *= Math.exp(-dt * 2.4); cam.pitch *= Math.exp(-dt * 2.4); }
-      if (cut) { cut = false; snap(); } else { goal(); const st = shot?.name === 'win' ? lerp(cam.time, 0.42, clamp(since - 1.1)) : cam.time; damp(cam.p, cam.gp, cam.vp, st, dt); damp(cam.t, cam.gt, cam.vt, st, dt); }
+      time = calm ? 0 : now; since += dt; if (shift !== shiftTo) slide(Math.abs(shiftTo - shift) < 0.5 ? shiftTo : shift + (shiftTo - shift) * (1 - Math.exp(-dt * 9))); if (cam.peek > 0) cam.peek -= dt; else { cam.yaw *= Math.exp(-dt * 2.4); cam.pitch *= Math.exp(-dt * 2.4); }
+      if (cut) { cut = false; snap(); } else { goal(); const st = shot?.name === 'win' ? lerp(cam.time, 0.42, clamp(since - 1.1)) : cam.time; damp(cam.p, cam.gp, cam.vp, st, dt); damp(cam.t, cam.gt, cam.vt, st, dt); zoom(Math.abs(lens - camera.fov) < 0.02 ? lens : camera.fov + (lens - camera.fov) * (1 - Math.exp(-dt * 3.2 / st))); }
       tense += (tenseTo * (shot?.name === 'cup' ? 0.06 : 0) * sway() - tense) * (1 - Math.exp(-dt * 1.6));
       for (let n = Math.max(1, Math.ceil(dt * 120)), h = dt / n; n--;) { cam.kv.addScaledVector(cam.k, -200 * h).multiplyScalar(Math.exp(-17 * h)); cam.k.addScaledVector(cam.kv, h); cam.pushV += ((cam.pushTo - cam.push) * 70 - cam.pushV * 16.7) * h; cam.push += cam.pushV * h; } cam.k.clampLength(0, 0.35);
       cam.trauma = Math.max(0, cam.trauma - dt * 1.5); const k = cam.trauma ** 2, w = now * 30;

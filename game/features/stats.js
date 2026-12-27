@@ -21,6 +21,10 @@ export function countCard(p, type, pick, mode, everyone) {
 // Places are counted from 0 for the leader, and level players share the better place.
 export function countPlaces(players) { for (const p of players) { const s = of(p), r = players.reduce((n, q) => n + (q.pos > p.pos ? 1 : 0), 0); s.climb = Math.max(s.climb, s.worst - r); s.worst = Math.max(s.worst, r); } }
 
+// True when everybody has had the same number of turns, so whoever is up opens a new round. Before that, the people who
+// still have to roll only look as if they were behind. (A latecomer has fewer rolls for good, hence "the most".)
+export const roundOver = (players, turn) => players.every((p) => p.rolls <= players[turn].rolls);
+
 const RULE = {
   sips: { min: 4, of: (p) => of(p).sips, say: (v) => `${v} sips` },
   lucky: { min: 3.51, of: (p) => (p.rolls >= 3 ? of(p).total / p.rolls : 0), say: (v) => `${v.toFixed(1)} average` },

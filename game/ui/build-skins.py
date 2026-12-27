@@ -35,21 +35,23 @@ def put(name, a, q=82):
 def shade(l, k=1.0): d = (l - 1) * k; return np.where(d[..., None] > 0, 1.0, .02) * np.array([1, .95, .86]), np.abs(d)
 def over(top, ta, bot, ba): a = ta + ba * (1 - ta); return (top * ta[..., None] + bot * (ba * (1 - ta))[..., None]) / np.maximum(a, 1e-4)[..., None], a
 
-def worn(name, C, E, radius, under, amount, bevel, reach, bite=1.0, lip=.9):
+# `side` holds more or less wear for the top, right, bottom and left edge.
+def worn(name, C, E, radius, under, amount, bevel, reach, bite=1.0, lip=.9, side=(0, 0, 0, 0), q=82):
     n = C * 2 + E; d = rrect(n, radius); big, mid, fine = (spread(noise(E, r), n, C) for r in (15, 5, 1.6))
     edge = smooth(d, -.5, 1); field = big * .6 + mid * .55 + fine * .22
+    if any(side): y, x = np.mgrid[0:n, 0:n] + .5; w = [np.exp(-t / 14.) for t in (y, n - x, n - y, x)]; amount = amount + sum(k * v for k, v in zip(side, w)) / np.maximum(sum(w), .3)
     chip = smooth(field * reach + amount - d, -.6, .6) * edge                       # paint gone, base showing
     face = smooth(d, 0, bevel) * bevel * .85 - blur(chip, .7) * bite; l = lit(face, .9)
     rgb, a = shade(np.clip(l, .25, 1.75), .62)
     u = spread(under, n, C) * np.clip(l, .5, 1.5)[..., None] * (.8 + .2 * smooth(d, 0, 7))[..., None]
     rim = smooth(blur(chip, 1.6), .06, .4) * (1 - chip) * lip                        # lighter primer round each chip
     rgb, a = over(np.ones(3) * np.array([.96, .9, .79]) * np.ones_like(u), rim * .45, rgb, a)
-    rgb, a = over(u, chip, rgb, a); put(name, rgba(rgb, a * edge))
+    rgb, a = over(u, chip, rgb, a); put(name, rgba(rgb, a * edge), q)
 
 oak = scan('oak', 192, (0, 0, 620, 620)); grey = np.ones((192, 192, 3)) * np.array([.2, .17, .17]) + noise(192, 1.2)[..., None] * .03 + np.maximum(0, noise(192, 7))[..., None] * np.array([.17, .06, .0])
 worn('wood', 40, 192, 24, oak * 1.12, 1.7, 6, 6.6)
 worn('wood2', 40, 192, 24, oak * 1.05, 1.5, 6, 6.4)
-worn('enamel', 40, 192, 28, grey, -2.6, 9, 4.2, 1.4, .5)
+worn('enamel', 40, 192, 28, grey, -2.6, 9, 4.2, 1.4, .5); del OUT['enamel']  # not used any more; drawn so that the pieces after it stay the same
 
 # Card stock: soft edge, handled and slightly dirty.
 n = 40 * 2 + 192; d = rrect(n, 24); f = spread(noise(192, 4), n, 40) * .5 + spread(noise(192, 1), n, 40) * .5; e = smooth(d, -.5, 1)
@@ -84,6 +86,20 @@ sc = np.zeros((256, 256))
 for _ in range(70):
     x0, y0 = R.uniform(0, 256, 2); an = R.normal(.35, .7); L = R.uniform(8, 60); t = np.linspace(0, 1, 160); bend = R.normal(0, 3); px = (x0 + np.cos(an) * L * t + np.sin(t * 3.1) * bend) % 256; py = (y0 + np.sin(an) * L * t) % 256; sc[py.astype(int), px.astype(int)] = np.maximum(sc[py.astype(int), px.astype(int)], np.sin(t * np.pi) * R.uniform(.25, .9))
 sc = blur(sc, .6) * 1.1 + np.maximum(0, noise(256, .8) - 2.3) * .35; put('scuff', rgba(np.ones((256, 256, 3)) * np.array([1, .95, .88]), sc * .3), 70)
+
+# Painted wood, six ways: no two paddles that lie side by side wear the same one. Half of them have a clean top edge, because paint
+# that is gone along the top looks like drips. `wood` and `wood2` replace the first two made above.
+R = np.random.default_rng(23)
+for i, (am, side) in enumerate([(1.0, (-9, 2, 2, 0)), (.8, (1, -5, -2, 3)), (1.0, (-9, -2, 4, 3)), (.6, (2, 3, -6, -3)), (.8, (-9, 4, -1, -3)), (.4, (0, -3, 3, -4))]):
+    turned = np.roll(oak[::-1] if i % 2 else oak, 31 * i, 0); worn(f'wood{i + 1 if i else ""}', 40, 192, 24, turned * (1.02 + .03 * (i % 4)), am, 6, 5.6, side=side, q=74)
+# Card stock, three pixels to one on screen: cut clean, with a rounded edge that catches the light and is a little darker where thumbs go.
+n = 60 * 2 + 192; d = rrect(n, 36); e = smooth(d, -.5, 1); l = lit(smooth(d, 0, 11) * 7.5, .8); rgb, a = shade(np.clip(l, .3, 1.8), .62)
+rgb, a = over(rgb, a, np.ones((n, n, 3)) * np.array([.45, .27, .11]), np.exp(-np.maximum(d, 0) / 16) * .15); put('card', rgba(rgb, a * e), 80)
+# Its face, also three to one: pulp, short fibres and a few flecks. Nothing large, so nothing repeats.
+N = 512; f = noise(N, .8) * .4 + noise(N, 2.2) * .35 + noise(N, 7) * .3; ink = np.zeros((N, N))
+for i in range(520):
+    x0, y0 = R.uniform(0, N, 2); an = R.uniform(0, 6.28); L = R.uniform(8, 34); t = np.linspace(0, 1, 120); turn = an + t * R.normal(0, 1.1); px = (x0 + np.cumsum(np.cos(turn)) * L / 120) % N; py = (y0 + np.cumsum(np.sin(turn)) * L / 120) % N; ink[py.astype(int), px.astype(int)] += R.uniform(.3, 1) * (1 if i % 5 < 3 else -1)
+ink = blur(ink, .7) * 1.5; put('paper', np.array([.957, .918, .845]) * (1 + f * .009)[..., None] - ink[..., None] * np.array([.05, .065, .085]), 62)
 
 body = ',\n'.join(f"  {k}: '{base64.b64encode(v[0]).decode()}'" for k, v in OUT.items())
 open(f'{ROOT}/game/ui/skins.data.js', 'w').write(f'// Made by build-skins.py. Do not edit by hand.\nexport const SKINS = {{\n{body},\n}};\n')

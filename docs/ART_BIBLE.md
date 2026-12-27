@@ -38,7 +38,7 @@ Every solid surface goes through `std()`, `phys()` or `lit()` in `shade.js`. Sta
 | Puddles | .035 | 0 | 0 | reflect sky and bulbs |
 
 ## Camera
-33 degree lens. Shots: lobby, board, cup, close, dice, win. Springs only, never linear. Push in for suspense, pull back for scale.
+33 degree lens; 46 in the lobby, so the whole name, the board and the sky fit above the panel. Shots: lobby, board, cup, close, dice, win. Springs only, never linear. Push in for suspense, pull back for scale.
 
 ## Motion
 Anticipate, act, overshoot, settle. Exact timings: `docs/research/game-feel.md` section 4. Nothing slower than the original.

@@ -16,6 +16,18 @@ export function keepOffline() {
       if (matchMedia('(display-mode: standalone)').matches) navigator.storage?.persist?.().catch(() => {});
     } catch { /* no secure connection, or storage is off: the game still plays online */ }
   };
+  // The other settings are most of the download. They come along on Wi-Fi, on a computer, and once the game is on the home
+  // screen; on mobile data only the one that is chosen, and never more than that for someone who saves data.
+  const net = (navigator as unknown as { connection?: { saveData?: boolean; type?: string } }).connection, phone = /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent);
+  const everything = !net?.saveData && (net?.type ? /wifi|ethernet/.test(net.type) : !phone || matchMedia('(display-mode: standalone)').matches);
+  const worker = async () => (await Promise.race([navigator.serviceWorker.ready, new Promise<null>((r) => setTimeout(r, 1500, null))]))?.active;
+  const places = () => { try { return [JSON.parse(localStorage.getItem('sendy_prefs') || '{}').theme || 'pool']; } catch { return ['pool']; } };
+  navigator.serviceWorker.ready.then((r) => r.active?.postMessage({ type: 'keep', places: [...places(), ...(everything ? ['*'] : [])] })).catch(() => {});
+  // The game calls this before it opens a setting. False means there is no connection and it was never saved.
+  (window as unknown as { sendyPlace?: (id: string) => Promise<boolean> }).sendyPlace = async (id) => {
+    const w = await worker(); if (!w) return true; if (navigator.onLine) { w.postMessage({ type: 'keep', places: [id] }); return true; }
+    return new Promise<boolean>((done) => { const c = new MessageChannel(); c.port1.onmessage = (e) => done(!!e.data); w.postMessage({ type: 'has', place: id }, [c.port2]); setTimeout(done, 1500, true); });
+  };
   // Let the opening shot settle before spending the phone's time on saving files.
   setTimeout(start, 2500);
   const lock = (screen.orientation as unknown as { lock?: (o: string) => Promise<void> })?.lock;
