@@ -1,0 +1,674 @@
+{
+ "size": [
+  5,
+  7,
+  35,
+  34,
+  16
+ ],
+ "tiles": [
+  "start",
+  "safe",
+  "sip3",
+  "boost",
+  "sip5",
+  "rule",
+  "sip2",
+  "sip3",
+  "dare",
+  "sip10",
+  "snap",
+  "sip3",
+  "back5",
+  "tiktok",
+  "safe",
+  "sip3",
+  "sip10",
+  "snap",
+  "sip3",
+  "sip5",
+  "chug",
+  "sip3",
+  "sip2",
+  "swap",
+  "shotgun",
+  "sip5",
+  "chug",
+  "tiktok",
+  "sip5",
+  "safe",
+  "sip3",
+  "social",
+  "finish",
+  "finish",
+  "win"
+ ],
+ "modes": {
+  "full": {
+   "name": "Full send",
+   "note": "The original rules, nothing held back."
+  },
+  "easy": {
+   "name": "Easy night",
+   "note": "About half the drinking. No shotguns."
+  },
+  "dry": {
+   "name": "No booze",
+   "note": "Pop, juice or water. Push-ups for shotguns."
+  }
+ },
+ "dares": [
+  "Let the group pick your next profile picture. It stays up until tomorrow.",
+  "Call a friend and sing them happy birthday, no explanation.",
+  "Do your best impression of someone in this room until they guess who.",
+  "Talk in an accent until your next turn.",
+  "Show the group the last 5 photos in your camera roll.",
+  "Give a 30-second motivational speech about your shoes.",
+  "Let the person on your left send one text from your phone.",
+  "Do your best runway walk across the room and back.",
+  "Trade one piece of clothing with someone until your next turn.",
+  "Narrate everything that happens like a sports commentator until your next turn.",
+  "Hold a plank while everyone sings one chorus of a song they pick.",
+  "Tell the most embarrassing story you are willing to admit.",
+  "Dance with no music for 20 seconds.",
+  "Let the group choose the next 3 songs from your worst playlist."
+ ],
+ "rules": [
+  "No first names.",
+  "No pointing.",
+  "No saying \"drink\", \"drank\" or \"drunk\".",
+  "Left hand only for cups.",
+  "No swearing.",
+  "Compliment someone before you roll.",
+  "No phones unless it is your turn.",
+  "Answer every question with a question."
+ ],
+ "chug": {
+  "full": 10,
+  "easy": 5,
+  "dry": 10
+ },
+ "cards": {
+  "full/start": {
+   "title": "Back at start",
+   "text": "Right back where you began. No drink, just shame.",
+   "go": "Fine"
+  },
+  "full/safe": {
+   "title": "Safe",
+   "text": "Nothing happens. Sit back and watch.",
+   "go": "Next player"
+  },
+  "full/sip3": {
+   "title": "3 sips",
+   "text": "Nice and steady. No rush.",
+   "go": "Done"
+  },
+  "full/boost": {
+   "title": "Boost",
+   "text": "Jump ahead 3 spaces, then do whatever you land on.",
+   "go": "Send it"
+  },
+  "full/sip5": {
+   "title": "5 sips",
+   "text": "Now we’re talking. Pace yourself.",
+   "go": "Done"
+  },
+  "full/rule": {
+   "title": "Make a rule",
+   "text": "Your rule lasts all game. Anyone who breaks it takes a sip.",
+   "go": "Rule is set"
+  },
+  "full/sip2": {
+   "title": "2 sips",
+   "text": "A light one. You got off easy.",
+   "go": "Done"
+  },
+  "full/dare": {
+   "title": "Dare",
+   "text": "Everyone else picks a dare for you.",
+   "go": "Did it"
+  },
+  "full/sip10": {
+   "title": "10 sips",
+   "text": "Count them out loud. The table is listening.",
+   "go": "Done"
+  },
+  "full/snap": {
+   "title": "Snap",
+   "text": "The group posts anything they want on your Snapchat story. It stays up 10 minutes.",
+   "go": "Start 10:00",
+   "timer": 10
+  },
+  "full/back5": {
+   "title": "Back 5",
+   "text": "Slide back 5 spaces, then do whatever you land on.",
+   "go": "Ugh, go"
+  },
+  "full/tiktok": {
+   "title": "TikTok",
+   "text": "The group picks a TikTok for you to make. You have an hour to post it.",
+   "go": "Start 60:00",
+   "timer": 60
+  },
+  "full/chug": {
+   "title": "Chug",
+   "text": "Drink for 10 seconds straight. Tap Stop any time.",
+   "go": "Start 10 seconds",
+   "chug": 10
+  },
+  "full/swap": {
+   "title": "Swap",
+   "text": "Trade places with anyone on the board, or stay put.",
+   "go": "Stay put"
+  },
+  "full/shotgun": {
+   "title": "Shotgun",
+   "text": "Grab a fresh can and shotgun it.",
+   "go": "Crushed it"
+  },
+  "full/social": {
+   "title": "Social",
+   "text": "Cups up. Everyone takes a sip together.",
+   "go": "Cheers"
+  },
+  "full/finish": {
+   "title": "Finish it",
+   "text": "Finish whatever is left in your cup.",
+   "go": "Empty"
+  },
+  "full/win": {
+   "title": "Sendy",
+   "text": "",
+   "go": "Next"
+  },
+  "full/water": {
+   "title": "Water round",
+   "text": "Everyone drinks some water. No one sits this one out.",
+   "go": "Back to it"
+  },
+  "easy/start": {
+   "title": "Back at start",
+   "text": "Right back where you began. No drink, just shame.",
+   "go": "Fine"
+  },
+  "easy/safe": {
+   "title": "Safe",
+   "text": "Nothing happens. Sit back and watch.",
+   "go": "Next player"
+  },
+  "easy/sip3": {
+   "title": "2 sips",
+   "text": "Nice and steady. No rush.",
+   "go": "Done"
+  },
+  "easy/boost": {
+   "title": "Boost",
+   "text": "Jump ahead 3 spaces, then do whatever you land on.",
+   "go": "Send it"
+  },
+  "easy/sip5": {
+   "title": "3 sips",
+   "text": "Now we’re talking. Pace yourself.",
+   "go": "Done"
+  },
+  "easy/rule": {
+   "title": "Make a rule",
+   "text": "Your rule lasts all game. Anyone who breaks it takes a sip.",
+   "go": "Rule is set"
+  },
+  "easy/sip2": {
+   "title": "1 sip",
+   "text": "A light one. You got off easy.",
+   "go": "Done"
+  },
+  "easy/dare": {
+   "title": "Dare",
+   "text": "Everyone else picks a dare for you.",
+   "go": "Did it"
+  },
+  "easy/sip10": {
+   "title": "5 sips",
+   "text": "Count them out loud. The table is listening.",
+   "go": "Done"
+  },
+  "easy/snap": {
+   "title": "Snap",
+   "text": "The group posts anything they want on your Snapchat story. It stays up 10 minutes.",
+   "go": "Start 10:00",
+   "timer": 10
+  },
+  "easy/back5": {
+   "title": "Back 5",
+   "text": "Slide back 5 spaces, then do whatever you land on.",
+   "go": "Ugh, go"
+  },
+  "easy/tiktok": {
+   "title": "TikTok",
+   "text": "The group picks a TikTok for you to make. You have an hour to post it.",
+   "go": "Start 60:00",
+   "timer": 60
+  },
+  "easy/chug": {
+   "title": "Chug",
+   "text": "Drink for 5 seconds straight. Tap Stop any time.",
+   "go": "Start 5 seconds",
+   "chug": 5
+  },
+  "easy/swap": {
+   "title": "Swap",
+   "text": "Trade places with anyone on the board, or stay put.",
+   "go": "Stay put"
+  },
+  "easy/shotgun": {
+   "title": "5 sips",
+   "text": "It used to be a shotgun. You got off easy.",
+   "go": "Done"
+  },
+  "easy/social": {
+   "title": "Social",
+   "text": "Cups up. Everyone takes a sip together.",
+   "go": "Cheers"
+  },
+  "easy/finish": {
+   "title": "Almost there",
+   "text": "Take 5 sips. In a full game this would be the whole cup.",
+   "go": "Done"
+  },
+  "easy/win": {
+   "title": "Sendy",
+   "text": "",
+   "go": "Next"
+  },
+  "easy/water": {
+   "title": "Water round",
+   "text": "Everyone drinks some water. No one sits this one out.",
+   "go": "Back to it"
+  },
+  "dry/start": {
+   "title": "Back at start",
+   "text": "Right back where you began. No drink, just shame.",
+   "go": "Fine"
+  },
+  "dry/safe": {
+   "title": "Safe",
+   "text": "Nothing happens. Sit back and watch.",
+   "go": "Next player"
+  },
+  "dry/sip3": {
+   "title": "3 sips",
+   "text": "Nice and steady. No rush.",
+   "go": "Done"
+  },
+  "dry/boost": {
+   "title": "Boost",
+   "text": "Jump ahead 3 spaces, then do whatever you land on.",
+   "go": "Send it"
+  },
+  "dry/sip5": {
+   "title": "5 sips",
+   "text": "Now we’re talking. Pace yourself.",
+   "go": "Done"
+  },
+  "dry/rule": {
+   "title": "Make a rule",
+   "text": "Your rule lasts all game. Anyone who breaks it takes a sip.",
+   "go": "Rule is set"
+  },
+  "dry/sip2": {
+   "title": "2 sips",
+   "text": "A light one. You got off easy.",
+   "go": "Done"
+  },
+  "dry/dare": {
+   "title": "Dare",
+   "text": "Everyone else picks a dare for you.",
+   "go": "Did it"
+  },
+  "dry/sip10": {
+   "title": "10 sips",
+   "text": "Count them out loud. The table is listening.",
+   "go": "Done"
+  },
+  "dry/snap": {
+   "title": "Snap",
+   "text": "The group posts anything they want on your Snapchat story. It stays up 10 minutes.",
+   "go": "Start 10:00",
+   "timer": 10
+  },
+  "dry/back5": {
+   "title": "Back 5",
+   "text": "Slide back 5 spaces, then do whatever you land on.",
+   "go": "Ugh, go"
+  },
+  "dry/tiktok": {
+   "title": "TikTok",
+   "text": "The group picks a TikTok for you to make. You have an hour to post it.",
+   "go": "Start 60:00",
+   "timer": 60
+  },
+  "dry/chug": {
+   "title": "Chug",
+   "text": "Drink for 10 seconds straight. Tap Stop any time.",
+   "go": "Start 10 seconds",
+   "chug": 10
+  },
+  "dry/swap": {
+   "title": "Swap",
+   "text": "Trade places with anyone on the board, or stay put.",
+   "go": "Stay put"
+  },
+  "dry/shotgun": {
+   "title": "10 push-ups",
+   "text": "Drop and give the table ten.",
+   "go": "Done"
+  },
+  "dry/social": {
+   "title": "Social",
+   "text": "Cups up. Everyone takes a sip together.",
+   "go": "Cheers"
+  },
+  "dry/finish": {
+   "title": "Finish it",
+   "text": "Finish whatever is left in your cup.",
+   "go": "Empty"
+  },
+  "dry/win": {
+   "title": "Sendy",
+   "text": "",
+   "go": "Next"
+  },
+  "dry/water": {
+   "title": "Water round",
+   "text": "Everyone drinks some water. No one sits this one out.",
+   "go": "Back to it"
+  }
+ },
+ "faces": {
+  "full/start": {
+   "icon": "star",
+   "word": "START",
+   "look": "blue"
+  },
+  "full/safe": {
+   "icon": "shield",
+   "word": "SAFE",
+   "look": "white"
+  },
+  "full/sip3": {
+   "num": "3",
+   "word": "SIPS",
+   "look": "blue"
+  },
+  "full/boost": {
+   "icon": "boost",
+   "word": "+3",
+   "look": "navy"
+  },
+  "full/sip5": {
+   "num": "5",
+   "word": "SIPS",
+   "look": "red"
+  },
+  "full/rule": {
+   "icon": "crown",
+   "word": "RULE",
+   "look": "white"
+  },
+  "full/sip2": {
+   "num": "2",
+   "word": "SIPS",
+   "look": "blue"
+  },
+  "full/dare": {
+   "icon": "target",
+   "word": "DARE",
+   "look": "whitered"
+  },
+  "full/sip10": {
+   "num": "10",
+   "word": "SIPS",
+   "look": "red"
+  },
+  "full/snap": {
+   "icon": "camera",
+   "word": "SNAP",
+   "look": "navy"
+  },
+  "full/back5": {
+   "icon": "back",
+   "word": "BACK 5",
+   "look": "whitered"
+  },
+  "full/tiktok": {
+   "icon": "play",
+   "word": "TIKTOK",
+   "look": "navy"
+  },
+  "full/chug": {
+   "icon": "tilt",
+   "word": "CHUG",
+   "look": "whitered"
+  },
+  "full/swap": {
+   "icon": "swap",
+   "word": "SWAP",
+   "look": "white"
+  },
+  "full/shotgun": {
+   "icon": "burst",
+   "word": "SHOTGUN",
+   "look": "red"
+  },
+  "full/social": {
+   "icon": "cheers",
+   "word": "SOCIAL",
+   "look": "navy"
+  },
+  "full/finish": {
+   "icon": "empty",
+   "word": "FINISH",
+   "look": "stripe"
+  },
+  "full/win": {
+   "icon": "trophy",
+   "word": "WIN",
+   "look": "gold"
+  },
+  "full/water": {
+   "icon": "drop",
+   "word": "WATER",
+   "look": "blue"
+  },
+  "easy/start": {
+   "icon": "star",
+   "word": "START",
+   "look": "blue"
+  },
+  "easy/safe": {
+   "icon": "shield",
+   "word": "SAFE",
+   "look": "white"
+  },
+  "easy/sip3": {
+   "num": "2",
+   "word": "SIPS",
+   "look": "blue"
+  },
+  "easy/boost": {
+   "icon": "boost",
+   "word": "+3",
+   "look": "navy"
+  },
+  "easy/sip5": {
+   "num": "3",
+   "word": "SIPS",
+   "look": "red"
+  },
+  "easy/rule": {
+   "icon": "crown",
+   "word": "RULE",
+   "look": "white"
+  },
+  "easy/sip2": {
+   "num": "1",
+   "word": "SIP",
+   "look": "blue"
+  },
+  "easy/dare": {
+   "icon": "target",
+   "word": "DARE",
+   "look": "whitered"
+  },
+  "easy/sip10": {
+   "num": "5",
+   "word": "SIPS",
+   "look": "red"
+  },
+  "easy/snap": {
+   "icon": "camera",
+   "word": "SNAP",
+   "look": "navy"
+  },
+  "easy/back5": {
+   "icon": "back",
+   "word": "BACK 5",
+   "look": "whitered"
+  },
+  "easy/tiktok": {
+   "icon": "play",
+   "word": "TIKTOK",
+   "look": "navy"
+  },
+  "easy/chug": {
+   "icon": "tilt",
+   "word": "CHUG",
+   "look": "whitered"
+  },
+  "easy/swap": {
+   "icon": "swap",
+   "word": "SWAP",
+   "look": "white"
+  },
+  "easy/shotgun": {
+   "num": "5",
+   "word": "SIPS",
+   "look": "red"
+  },
+  "easy/social": {
+   "icon": "cheers",
+   "word": "SOCIAL",
+   "look": "navy"
+  },
+  "easy/finish": {
+   "icon": "empty",
+   "word": "FINISH",
+   "look": "stripe"
+  },
+  "easy/win": {
+   "icon": "trophy",
+   "word": "WIN",
+   "look": "gold"
+  },
+  "easy/water": {
+   "icon": "drop",
+   "word": "WATER",
+   "look": "blue"
+  },
+  "dry/start": {
+   "icon": "star",
+   "word": "START",
+   "look": "blue"
+  },
+  "dry/safe": {
+   "icon": "shield",
+   "word": "SAFE",
+   "look": "white"
+  },
+  "dry/sip3": {
+   "num": "3",
+   "word": "SIPS",
+   "look": "blue"
+  },
+  "dry/boost": {
+   "icon": "boost",
+   "word": "+3",
+   "look": "navy"
+  },
+  "dry/sip5": {
+   "num": "5",
+   "word": "SIPS",
+   "look": "red"
+  },
+  "dry/rule": {
+   "icon": "crown",
+   "word": "RULE",
+   "look": "white"
+  },
+  "dry/sip2": {
+   "num": "2",
+   "word": "SIPS",
+   "look": "blue"
+  },
+  "dry/dare": {
+   "icon": "target",
+   "word": "DARE",
+   "look": "whitered"
+  },
+  "dry/sip10": {
+   "num": "10",
+   "word": "SIPS",
+   "look": "red"
+  },
+  "dry/snap": {
+   "icon": "camera",
+   "word": "SNAP",
+   "look": "navy"
+  },
+  "dry/back5": {
+   "icon": "back",
+   "word": "BACK 5",
+   "look": "whitered"
+  },
+  "dry/tiktok": {
+   "icon": "play",
+   "word": "TIKTOK",
+   "look": "navy"
+  },
+  "dry/chug": {
+   "icon": "tilt",
+   "word": "CHUG",
+   "look": "whitered"
+  },
+  "dry/swap": {
+   "icon": "swap",
+   "word": "SWAP",
+   "look": "white"
+  },
+  "dry/shotgun": {
+   "num": "10",
+   "word": "PUSH-UPS",
+   "look": "red"
+  },
+  "dry/social": {
+   "icon": "cheers",
+   "word": "SOCIAL",
+   "look": "navy"
+  },
+  "dry/finish": {
+   "icon": "empty",
+   "word": "FINISH",
+   "look": "stripe"
+  },
+  "dry/win": {
+   "icon": "trophy",
+   "word": "WIN",
+   "look": "gold"
+  },
+  "dry/water": {
+   "icon": "drop",
+   "word": "WATER",
+   "look": "blue"
+  }
+ }
+}
