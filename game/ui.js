@@ -51,7 +51,7 @@ export function createUI(root, on) {
   // Keeps keyboard and screen reader focus inside whatever is open on top.
   const locks = { menu: false, photo: false }, inert = (v, photo) => { locks[photo ? 'photo' : 'menu'] = v; const any = locks.menu || locks.photo; top.inert = dock.inert = any; };
 
-  const ctx = { sync, root, on, top, dock, sheet, plaques, btn, dot, say, still, setDock, toast, inert, prefs: { sound: true, shake: true, music: 0.6, fx: 0.9, haptics: 0.8, theme: 'pool', die: 'classic', dares: [], rules: [] } };
+  const ctx = { sync, root, on, top, dock, sheet, plaques, btn, dot, say, still, setDock, report, toast, inert, prefs: { sound: true, shake: true, music: 0.6, fx: 0.9, haptics: 0.8, theme: 'pool', die: 'classic', dares: [], rules: [] } };
   const lobbyUI = createLobby(ctx); ctx.lobbyTop = lobbyUI.drawTop; const menuUI = createMenu(ctx), more = createExtras(ctx);
   function lobby(s, saved, prefs) { if (prefs) ctx.prefs = prefs; sync(); count.hidden = true; pill = null; lobbyUI.open(s, saved); }
 

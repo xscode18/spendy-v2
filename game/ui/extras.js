@@ -36,6 +36,7 @@ export function createExtras(ctx) {
   function room() {
     if (!awarded?.title.isConnected) return; const p = awarded.title.parentNode, high = root.clientHeight, free = high > 0 && !root.classList.contains('s-side');
     p.classList.remove(...LESS); let size = 32; for (const c of [null, ...LESS]) { if (c) { p.classList.add(c); size = Math.max(24, size - 4); } fit(awarded.title, size, 18); level(); if (!free || high - ctx.dock.offsetHeight >= VIEW) break; }
+    ctx.report?.(); // at once: on a busy phone the size watcher is late, and the picture would be framed for the old panel
   }
   new ResizeObserver(room).observe(root);
   // First place always stands a clear step above the other two, however many lines their names take.
