@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Sendy</title>
+<meta name="claude:search" content="Sendy, a 3D house-party board game played on one shared phone by 2 to 16 people. Players add names, throw a 3D die by tapping or flicking, and move solo-cup pieces up a stair-stepped red, white and blue board on a backyard table. Tiles deal cards such as sips, dares, rules, swaps and timed challenges, with a no-alcohol mode. A pass-and-play drinking game or party game.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alfa+Slab+One&family=Barlow:wght@500;600;700&display=swap">
+<link rel="stylesheet" href="game/sendy.css">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.min.js"}}</script>
+</head>
+<body style="margin:0;background:#1b46c9">
+<div id="app"></div>
+<noscript>Sendy needs JavaScript to run.</noscript>
+<script type="module">
+import { mount } from './game/main.js';
+mount(document.getElementById('app')).catch((e) => { console.error(e); });
+</script>
+</body>
+</html>
