@@ -11,7 +11,10 @@ import { createPost } from './world/post.js';
 import { createSky } from './world/sky.js';
 import { createStairs } from './world/stairs.js';
 import { createTable } from './world/table.js';
-import { createPool } from './world/pool.js';
+import { createPool } from './world/themes/pool.js';
+import { createRooftop } from './world/themes/rooftop.js';
+import { createBeach } from './world/themes/beach.js';
+import { createCabin } from './world/themes/cabin.js';
 import { createFx } from './world/fx.js';
 import { createCamera } from './world/camera.js';
 import { createCards } from './world/cards.js';
@@ -23,6 +26,7 @@ import { tex, loaded } from './world/assets.js';
 import { TIERS, guessTier } from './world/tiers.js';
 
 export { TRAY, tilePos };
+const THEMES = { pool: createPool, rooftop: createRooftop, beach: createBeach, cabin: createCabin };
 export async function createWorld(canvas, clock, opts = {}) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: !!opts.manual }); renderer.toneMapping = THREE.CustomToneMapping; renderer.toneMappingExposure = 1; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.autoClear = false;
   let tierName = opts.tier || guessTier(renderer), Q = TIERS[tierName], ratio = Q.ratio; const quality = { ...Q }; setShadowTier(Q.taps, Q.soft);
@@ -37,7 +41,13 @@ export async function createWorld(canvas, clock, opts = {}) {
   const resTag = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthTest: false, toneMapped: false })), resMaps = [0, 1, 2, 3, 4, 5, 6].map((n) => (n ? T.resultTag(n) : null)); resTag.visible = false; resTag.renderOrder = 9; scene.add(resTag);
 
   function bakeAll() { if (!setting) return; sky.bakeEnv({ floor: setting.envFloor }); cards.env(scene.environment); baker.run(scene, fx.steps, setting.bounce); }
-  async function setTheme() { setting = createPool(scene, { quality }); sky.theme(setting.light); table.felt(setting.felt); fx.setBulbs(setting.bulbs); hero.theme(setting); }
+  let themeName = '', themeRun = 0;
+  // Builds the new setting first and only then drops the old one, so there is never an empty frame.
+  async function setTheme(name = 'pool') {
+    if (!THEMES[name]) name = 'pool'; if (name === themeName) return; const run = ++themeRun, next = THEMES[name](scene, { quality }); next.group.visible = !setting; await Promise.race([Promise.all([loaded(), next.ready]), new Promise((r) => setTimeout(r, 12000))]);
+    if (run !== themeRun) { drop(next); return; } const old = setting; setting = next; themeName = name; if (old) drop(old); next.group.visible = true; sky.theme(next.light); table.felt(next.felt); fx.setBulbs(next.bulbs); fx.motes(next.motes || 'pollen'); hero.theme(next); bakeAll();
+  }
+  function drop(t) { scene.remove(t.group); t.dispose?.(); t.group.traverse((o) => { if (o.isMesh || o.isPoints) { o.geometry.dispose(); for (const m of [].concat(o.material)) m.dispose(); } }); }
   function setMode(m) { mode = m; stairs.setMode(m); cards.setMode(m); crew.liquid.dry(m === 'dry'); fx.drinkColor(m === 'dry' ? '#ff3d6e' : '#ffa51f'); }
 
   /* ----- dice ----- */
@@ -90,7 +100,7 @@ export async function createWorld(canvas, clock, opts = {}) {
   function setTier(name) { if (!TIERS[name] || name === tierName) return; tierName = name; Q = TIERS[name]; ratio = Q.ratio; Object.assign(quality, { fx: Q.fx }); setShadowTier(Q.taps, Q.soft); sky.sun.shadow.mapSize.setScalar(Q.shadow); sky.sun.shadow.map?.dispose(); sky.sun.shadow.map = null; if (Q.post) { post ||= createPost(renderer); post.setup(Q); } else { post?.dispose(); post = null; } resize(W, H); }
   const lost = (e) => { e.preventDefault(); api.lost = true; }, back = () => { api.lost = false; bakeAll(); resize(W, H); }; canvas.addEventListener('webglcontextlost', lost); canvas.addEventListener('webglcontextrestored', back);
 
-  await setTheme(); setMode('full'); cam.look('lobby'); sky.time(0.15, true); const slow = new Promise((r) => setTimeout(r, 12000)); await Promise.race([Promise.all([loaded(), setting.ready]), slow]); bakeAll();
+  setMode('full'); cam.look('lobby'); await setTheme(opts.theme); sky.time(0.15, true);
   const api = {
     step, render, resize, setRatio, setTier, get tier() { return tierName; }, snap: cam.snap, setMode, roll, clearDie, burst, celebrate, calmDown, pickTile, pokeSign, renderer, scene, camera, cam, sky, fx, crew, cards, table, hero, stairs, die, cups, lost: false, dieSettled: false,
     look(name, id, t) { cam.look(name, id, t); if (name === 'cup' || name === 'close') ctx.watch = cups.get(id); }, addCup: crew.add, removeCup: crew.remove, hop: crew.hop, drink: crew.drink, refill: crew.refill, slideBack: crew.slideBack, launch: crew.launch, swap: crew.swap, cheers: crew.gather, bounce: crew.wobbleEdge, pushups: crew.pushups, halt() { crew.halt(); cards.clear(); resTag.visible = false; die.group.visible = false; ctx.watch = null; ctx.diePos = null; },
@@ -99,6 +109,7 @@ export async function createWorld(canvas, clock, opts = {}) {
     // Tells the scene how the game stands: the sky darkens as the leader closes in on Win.
     progress(list) { if (!list.length) return; const s = [...list].sort((a, b) => b.pos - a.pos), top = s[0].pos; crew.ranks(top > 0 && s.length > 1 && s[1].pos < top ? s[0].id : null, s.length > 2 && s[s.length - 1].pos < s[s.length - 2].pos ? s[s.length - 1].id : null); sky.time(0.15 + 2.75 * (top / WIN) ** 1.15); stairs.tiles[WIN].hold = top >= 28 ? 0.35 : 0; },
     warm() { const v = [die.group, resTag, here, aim].map((o) => [o, o.visible]); resTag.material.map = resMaps[1]; v.forEach(([o]) => { o.visible = true; }); fx.warm?.(); renderer.compile(scene, camera); cards.warm?.(renderer); v.forEach(([o, x]) => { o.visible = x; }); },
+    setTheme, get theme() { return themeName; }, get setting() { return setting; },
     dispose() { canvas.removeEventListener('webglcontextlost', lost); canvas.removeEventListener('webglcontextrestored', back); post?.dispose(); baker.dispose(); sky.dispose(); scene.traverse((o) => { o.geometry?.dispose?.(); }); renderer.dispose(); },
   };
   return api;

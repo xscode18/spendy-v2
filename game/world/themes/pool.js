@@ -1,12 +1,12 @@
 // The default setting: a drained backyard swimming pool. Mosaic floor, weathered plaster walls with
 // a tiled waterline, coping stones, then a patio, fence, palms and the sunset above the rim.
 import * as THREE from 'three';
-import * as T from '../textures.js';
-import { std, lit, U } from './shade.js';
-import { scan, tex, base } from './assets.js';
-import { FLOOR_Y, V, softBox, at, merge, tint, rng, rand } from './common.js';
-import { POOL_LIGHT } from './sky.js';
-import { addProps } from './props.js';
+import * as T from '../../textures.js';
+import { std, lit, U } from '../shade.js';
+import { scan, tex, base } from '../assets.js';
+import { FLOOR_Y, V, softBox, at, merge, tint, rng, rand } from '../common.js';
+import { POOL_LIGHT } from '../sky.js';
+import { addProps } from '../props.js';
 
 const X = 19, ZB = -34, ZF = 30, RIM = 4.5;
 // Sun over the wall, shade in the corners and under the table, and warm pools from the string lights.
