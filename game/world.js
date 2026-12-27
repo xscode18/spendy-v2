@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import * as T from './textures.js';
 import { WIN } from './board.js';
 import { throwDie, dieTurn, DIE_HALF } from './physics.js';
-import { sfx, buzz } from './audio.js';
+import { sound, sfx, buzz } from './audio.js';
 import { V, clamp, lerp, ease, rand, tilePos, groundAt, roundedShape, TRAY, SHELF_Y, SHELF_Z, TH } from './world/common.js';
 import { U, gradeU, glows } from './world/shade.js';
 import { createShadows } from './world/shadow.js';
@@ -19,7 +19,7 @@ import { createCabin } from './world/themes/cabin.js';
 import { createFx } from './world/fx.js';
 import { createCamera } from './world/camera.js';
 import { createCards } from './world/cards.js';
-import { createCups } from './world/moves.js';
+import { createCups, createShow } from './world/moves.js';
 import { createDie } from './world/die.js';
 import { createContacts } from './world/contacts.js';
 import { createHero } from './world/hero.js';
@@ -34,14 +34,13 @@ export async function createWorld(canvas, clock, opts = {}) {
   const direct = !Q.post, renderer = new THREE.WebGLRenderer({ canvas, antialias: direct, depth: direct, alpha: false, stencil: false, powerPreference: 'high-performance', preserveDrawingBuffer: !!opts.manual }); renderer.toneMapping = THREE.CustomToneMapping; renderer.toneMappingExposure = 1; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.autoClear = false; renderer.debug.checkShaderErrors = !!opts.manual;
   const wantsPost = (q) => (q.post || !direct) && (renderer.extensions.has('EXT_color_buffer_float') || renderer.extensions.has('EXT_color_buffer_half_float'));
   const scene = new THREE.Scene(), cups = new Map(), ctx = { scene, clock, cups, quality, diePos: null, watch: null, style: opts.style }; let mode = 'full', time = 0, W = 1, H = 1, calm = !!opts.calm, tick = 0, dieBusy = false;
-  const cam = createCamera(ctx), camera = cam.camera; ctx.cam = cam; cam.setCalm(calm);
+  const extra = { beat: 0, calm: false }, cam = createCamera(ctx), camera = cam.camera; ctx.cam = cam; cam.setCalm(calm);
   const sky = createSky(scene, renderer), baker = createBaker(renderer), stairs = createStairs(scene), table = createTable(scene), fx = createFx(scene, { quality }), contacts = createContacts(scene), hero = createHero(scene, clock, fx); Object.assign(ctx, { stairs, fx, sky });
   const crew = createCups(ctx), die = createDie(scene), cards = createCards(ctx, clock); crew.calm(calm); cards.setCalm(calm);
   let setting = null, post = wantsPost(Q) ? createPost(renderer) : null; post?.setup(Q); const shadows = createShadows(renderer, sky.sun); shadows.setup(Q.shadow, Q.taps, Q.soft);
   fx.rest([[-3.9, 4.6], [-4.3, 0.4], [3.8, -1.4], [4.2, 5.2], [3.7, 1.2]]);
   // markers: a soft ring on the current tile, a gold one on the target
   const og = (() => { const s = roundedShape(1.2, 1.2, 0.24); s.holes.push(roundedShape(1.07, 1.07, 0.19)); const g = new THREE.ShapeGeometry(s, 8); g.rotateX(-Math.PI / 2); return g; })(), ring = (c) => { const m = new THREE.Mesh(og, new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(1.7), transparent: true, opacity: 0, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 })); m.renderOrder = 2; scene.add(m); return m; }, here = ring('#fff0d2'), aim = ring('#ffc02e'); let hereI = -1, aimI = -1;
-  const resTag = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthTest: false })), resMaps = [0, 1, 2, 3, 4, 5, 6].map((n) => (n ? T.resultTag(n) : null)); resTag.visible = false; resTag.renderOrder = 9; scene.add(resTag);
 
   let hour = 0.15;
   // Always baked at the opening hour, so a picture that is rebuilt later is the same picture.
@@ -69,7 +68,7 @@ export async function createWorld(canvas, clock, opts = {}) {
     // held back, prepared, and put in place together.
     const late = first ? holdBack(next.group) : null, models = Promise.resolve(next.ready); await limit(late ? loaded().then(() => limit(models, 350)) : Promise.all([loaded(), models]), 12000); if (late) models.then(() => late.place());
     if (run !== themeRun) { drop(next); return; } ready(next.group); await upload(next.group); if (setting) await compile(next.group, camera, scene); if (run !== themeRun) { drop(next); return; }
-    const old = setting; setting = next; themeName = name; if (old) drop(old); next.group.visible = true; sky.theme(next.light); table.felt(next.felt); fx.setBulbs(next.bulbs); fx.motes(next.motes || 'pollen'); hero.theme(next); await limit(loaded(), 6000); bakeAll();
+    const old = setting; setting = next; if (calm) next.calm?.(true); themeName = name; if (old) drop(old); next.group.visible = true; sky.theme(next.light); table.felt(next.felt); fx.setBulbs(next.bulbs); fx.motes(next.motes || 'pollen'); hero.theme(next); await limit(loaded(), 6000); bakeAll();
   }
   const ready = (root) => { trim(root); slim(root); glows(root); };
   function holdBack(group) {
@@ -82,29 +81,8 @@ export async function createWorld(canvas, clock, opts = {}) {
   }
   function setMode(m) { mode = m; stairs.setMode(m); cards.setMode(m); crew.liquid.dry(m === 'dry'); fx.drinkColor(m === 'dry' ? '#ff3d6e' : '#ffa51f'); }
 
-  /* ----- dice ----- */
-  async function roll(n, aimV) {
-    const r = throwDie(TRAY, aimV); die.group.visible = true; die.group.scale.setScalar(1); resTag.visible = false; dieBusy = true; api.dieSettled = false; die.inner.quaternion.copy(dieTurn(n, r.up)); ctx.watch = die.group.position; ctx.diePos = die.group.position; let h = 0, lastBuzz = -1; sfx.throwIt(); const qa = new THREE.Quaternion(), qb = new THREE.Quaternion();
-    await clock.tween(r.time, (_, raw) => { const t = raw * r.time, f = t * r.rate, i = Math.min(r.frames.length - 1, Math.floor(f)), A = r.frames[i], B = r.frames[Math.min(r.frames.length - 1, i + 1)], k = f - i; die.group.position.set(lerp(A[0], B[0], k), lerp(A[1], B[1], k), lerp(A[2], B[2], k)); die.group.quaternion.copy(qa.set(A[3], A[4], A[5], A[6]).slerp(qb.set(B[3], B[4], B[5], B[6]), clamp(k)));
-      while (h < r.hits.length && r.hits[h].t <= t) { const x = r.hits[h++]; sfx.die(x.power); if (x.power > 0.3 && t - lastBuzz > 0.06) { lastBuzz = t; buzz(x.power > 0.6 ? 'hard' : 'tap'); } if (x.power > 0.55) cam.shake(x.power * 0.45); if (x.power > 0.3) fx.dustRing(x.p.clone().add(V(0, -DIE_HALF, 0)), 4, 1.2, 1); } });
-    api.dieSettled = true; const p = die.group.position.clone(), six = n === 6, one = n === 1, me = cups.get(ctx.turn); resTag.material.map = resMaps[n]; resTag.material.needsUpdate = true; resTag.visible = true; resTag.material.opacity = 1; resTag.material.rotation = 0; sfx.result(n); buzz(six ? 'six' : one ? 'one' : 'result'); fx.puff(p, six ? 34 : one ? 4 : 14, six ? '#ffd23f' : '#ffe2a8', six ? 5 : 3, six ? 0.42 : 0.28, 1.6);
-    if (six) { cam.shake(0.4); clock.hold?.(60); fx.party(1.6); if (me) crew.cheer(me.id, 1); for (let i = 0; i < 22; i++) fx.conf1(p.clone().add(V(0, 0.5, 0)), V(rand(-3, 3), rand(5, 9), rand(-3, 2))); } if (one && me) { crew.cheer(me.id, -1); cam.kick(0, -0.05, 0); }
-    const big = six ? 1.75 : one ? 1.05 : 1.4; await clock.tween(six ? 0.24 : 0.22, (k, raw) => { resTag.position.set(p.x, p.y + 0.95 + (one ? (1 - ease.in2(raw)) * 0.6 : k * 0.45), p.z); resTag.scale.setScalar(Math.max(0.01, (one ? 1 : k) * big)); die.group.scale.setScalar(1 + Math.sin(raw * Math.PI) * 0.12); }, ease.back);
-    if (one) clock.tween(0.24, (k) => { resTag.material.rotation = -0.22 * k; }, ease.back); await clock.wait(0.25); ctx.diePos = null; clock.tween(0.3, (k) => { resTag.material.opacity = 1 - k; resTag.scale.setScalar(big + k * 0.5); }).then(() => { resTag.visible = false; }); dieBusy = false; return n;
-  }
-  function clearDie() { ctx.diePos = null; if (!die.group.visible) return; const y = die.group.position.y; clock.tween(0.24, (k) => { die.group.scale.setScalar(Math.max(0.001, 1 - k)); die.group.position.y = y + k * 0.6; }, ease.in2).then(() => { die.group.visible = false; die.group.scale.setScalar(1); }); }
-  function burst(kind, id) {
-    const c = cups.get(id), p = c ? c.root.position.clone().add(V(0, 0.65, 0)) : V(0, 2, 0);
-    if (kind === 'can') { sfx.can(); cam.shake(0.75); cam.kick(0, 0, -0.25); clock.hold?.(80); buzz('can'); fx.splash(p, 60, 1.35, 0.7); fx.puff(p, 26, '#fff2dc', 4.5, 0.5, 1.1); hero.can?.(p, clock); if (c) { c.sv = -11; c.wvz += 3; } }
-    if (kind === 'pushups') crew.pushups(id); if (kind === 'safe') { sfx.safe(); fx.puff(p, 22, '#8fb2ff', 2.6, 0.32, 1.5); if (c) { c.sv = 5; c.lvx -= 1.4; } } if (kind === 'camera') { sfx.camera(); if (!calm) { fx.emit(p.clone().add(V(0, 0.4, 0.4)), V(), new THREE.Color('#fff'), 9, 0.26, 0, 1, 2.4); U.uFlash.value.set(1.3, 1.3, 1.4); } }
-    if (kind === 'spark') { sfx.spark?.(); fx.puff(p, 18, '#ff7d5d', 3, 0.34, 1.5); } if (kind === 'party') fx.party(1.6);
-  }
-  async function celebrate(id) {
-    const c = cups.get(id); if (!c) return; crew.focus(null); ctx.watch = null; c.sv = -11; fx.dim(0.08); sky.dim(0.45); cam.look('win', id, 0.9); sfx.riser?.(); await clock.wait(0.14); const b = hero.podium(); c.stand = b; await crew.travel(c, null, 0.9, 3, { spin: 2, air: 0.18, along: ease.io, each: () => fx.emit(c.root.position, fx.ball(0.4), new THREE.Color('#ffd36a'), 0.5, 0.7, 1, 1.5, 2) });
-    clock.hold?.(100); c.tagOn = 1; c.sq = 0.1; c.sv = -11; hero.thump(3); cam.shake(0.7); sfx.win(); buzz('win'); fx.dim(1); sky.dim(1); fx.party(1e9); fx.show(1); fountain(46); fx.puff(b, 40, '#ffd36a', 6, 0.5, 2); for (let i = 0; i < 120 * quality.fx; i++) fx.conf1(V(rand(-2.4, 2.4), 7.2, -12.2), V(rand(-2.6, 2.6), rand(6, 12), rand(1, 6))); for (const o of cups.values()) if (o !== c) o.party = true; await clock.wait(0.46);
-  }
-  function fountain(n) { let i = 0; const f = () => { if (i++ >= n) return; fx.spawn(fx.pong, V(rand(-1.4, 1.4), 7, -12.4 + rand(-1, 1)), V(rand(-1.9, 1.9), rand(7, 10), rand(3.2, 6.4)), {}); clock.wait(0.055).then(f); }; f(); }
-  function calmDown() { fx.show(0); fx.partyOff(); fx.dim(1); sky.dim(1); for (const c of cups.values()) { c.stand = null; c.party = false; } fx.clearPong(); }
+  /* ----- dice, bursts and the win: see moves.js ----- */
+  const state = { dieSettled: false }, show = createShow(ctx, { crew, die, hero, state }), { roll, clearDie, burst, celebrate, calmDown } = show;
 
   /* ----- pointer ----- */
   const ray = new THREE.Raycaster(), P2 = new THREE.Vector2(), setRay = (x, y) => { P2.set((x / W) * 2 - 1, 1 - (y / H) * 2); ray.setFromCamera(P2, camera); };
@@ -118,7 +96,7 @@ export async function createWorld(canvas, clock, opts = {}) {
     time += real; U.uTime.value = time; stairs.step(dt); sky.step(real); fx.step(real, time, sky);
     marker(here, hereI, 0.8, real); marker(aim, aimI, 1, real);
     for (const c of cups.values()) if (c.party && !c.busy && !(c.hops > 0) && Math.sin(time * 9 + c.phi) > 0.9) c.hops = 1;
-    crew.step(dt, real, time, camera); hero.step(dt, time); setting?.step(real, time, sky, sky.bulbK); cards.step(real, time); cam.step(real, time);
+    crew.step(dt, real, time, camera); hero.step(dt, time); extra.beat = sound?.beat || 0; extra.calm = calm; setting?.step(real, time, sky, sky.bulbK, extra); cards.step(real, time); cam.step(real, time);
     contacts.begin(); crew.contacts(contacts); fx.contacts(contacts); hero.contacts(contacts); if (die.group.visible) { const p = die.group.position, g = groundAt(p.x, p.z) + (p.z > TRAY.z0 && p.z < TRAY.z1 && Math.abs(p.x) < TRAY.x1 ? TRAY.y : 0); contacts.add(p.x, g, p.z, 0.4 * die.group.scale.x, Math.max(0, p.y - DIE_HALF - g), 1); } contacts.end();
   }
   function render() {
@@ -137,7 +115,7 @@ export async function createWorld(canvas, clock, opts = {}) {
   // How long the GPU spends on a frame, where the browser is willing to say. Sampled about twice a second.
   const timer = { ext: null, q: null, wait: false, on: false, n: 0, ms: NaN };
   function clockGpu(start) {
-    const gl = renderer.getContext(), T2 = timer; if (!opts.manual && T2.ext === null) T2.ext = renderer.extensions.has('EXT_disjoint_timer_query_webgl2') && renderer.extensions.get('EXT_disjoint_timer_query_webgl2'); if (!T2.ext) return;
+    const gl = renderer.getContext(), T2 = timer; if (!opts.manual && T2.ext === null) T2.ext = (gl.getExtension('EXT_disjoint_timer_query_webgl2') || false); if (!T2.ext) return;
     if (!start) { if (T2.on) { gl.endQuery(T2.ext.TIME_ELAPSED_EXT); T2.on = false; T2.wait = true; } return; }
     if (T2.wait) { if (!gl.getQueryParameter(T2.q, gl.QUERY_RESULT_AVAILABLE)) return; if (!gl.getParameter(T2.ext.GPU_DISJOINT_EXT)) { const v = gl.getQueryParameter(T2.q, gl.QUERY_RESULT) / 1e6; T2.ms = T2.ms > 0 ? T2.ms + (v - T2.ms) * 0.3 : v; } T2.wait = false; }
     if (++T2.n % 24) return; T2.q ||= gl.createQuery(); gl.beginQuery(T2.ext.TIME_ELAPSED_EXT, T2.q); T2.on = true;
@@ -152,24 +130,24 @@ export async function createWorld(canvas, clock, opts = {}) {
   }
   // Everything on the GPU belongs to the context that just died. Letting go of it now, while that is still
   // free, means nothing old is touched later; three uploads it all again when it is next drawn.
-  function release() { for (const s of [scene, cards.scene, lens.scene]) { for (const x of textures(s)) x.dispose(); s.traverse((o) => { if (o.isMesh || o.isPoints) o.geometry.dispose(); if (o.isInstancedMesh) o.dispatchEvent({ type: 'dispose' }); for (const m of o.material ? [].concat(o.material) : []) m.dispose(); }); } for (const x of resMaps) x?.dispose(); linear.dispose(); post?.release(); shadows.dispose(); baker.release(); sky.dispose(); }
+  function release() { for (const s of [scene, cards.scene, lens.scene]) { for (const x of textures(s)) x.dispose(); s.traverse((o) => { if (o.isMesh || o.isPoints) o.geometry.dispose(); if (o.isInstancedMesh) o.dispatchEvent({ type: 'dispose' }); for (const m of o.material ? [].concat(o.material) : []) m.dispose(); }); } for (const x of show.maps) x?.dispose(); linear.dispose(); post?.release(); shadows.dispose(); baker.release(); sky.dispose(); }
   const lost = (e) => { e.preventDefault(); api.lost = true; release(); }, back = () => { timer.q = null; timer.wait = timer.on = false; timer.ext = null; shadows.install(); shadows.setup(Q.shadow, Q.taps, Q.soft, true); api.lost = false; bakeAll(); resize(W, H); }; canvas.addEventListener('webglcontextlost', lost); canvas.addEventListener('webglcontextrestored', back);
   const sample = new THREE.Mesh(crew.liquid.geo, crew.liquid.mat); sample.receiveShadow = true;
   // Draws everything there is once, even what is hidden, so nothing is set up during play.
   function warm() {
-    resTag.material.map ||= resMaps[1]; cards.warm?.(renderer); prime(); scene.add(sample); const seen = []; for (const s of [scene, cards.scene]) s.traverse((o) => { if (o.isLight) return; if (!o.visible || o.frustumCulled) seen.push(o, o.visible, o.frustumCulled); o.visible = true; o.frustumCulled = false; }); fx.warm?.();
-    const t = post ? linear : null, was = renderer.getRenderTarget(); shadows.redraw(); renderer.setRenderTarget(t); renderer.render(scene, camera); renderer.render(cards.scene, cards.camera); if (post) post.warm(); else renderer.render(lens.scene, lens.camera); renderer.setRenderTarget(was); for (const x of resMaps) if (x) renderer.initTexture(x);
+    show.tag.material.map ||= show.maps[1]; cards.warm?.(renderer); prime(); scene.add(sample); const seen = []; for (const s of [scene, cards.scene]) s.traverse((o) => { if (o.isLight) return; if (!o.visible || o.frustumCulled) seen.push(o, o.visible, o.frustumCulled); o.visible = true; o.frustumCulled = false; }); fx.warm?.();
+    const t = post ? linear : null, was = renderer.getRenderTarget(); shadows.redraw(); renderer.setRenderTarget(t); renderer.render(scene, camera); renderer.render(cards.scene, cards.camera); if (post) post.warm(); else renderer.render(lens.scene, lens.camera); renderer.setRenderTarget(was); for (const x of show.maps) if (x) renderer.initTexture(x);
     for (let i = 0; i < seen.length; i += 3) { seen[i].visible = seen[i + 1]; seen[i].frustumCulled = seen[i + 2]; } scene.remove(sample); shadows.redraw();
   }
 
   // Labels float in front of everything: they take the same tone curve on every level and no shade from what is behind.
   function label(m) { m.toneMapped = true; m.blending = THREE.CustomBlending; m.blendSrc = THREE.SrcAlphaFactor; m.blendDst = THREE.OneMinusSrcAlphaFactor; m.blendSrcAlpha = THREE.ZeroFactor; m.blendDstAlpha = THREE.OneMinusSrcAlphaFactor; }
-  label(resTag.material); glows(scene); slim(scene); slim(cards.scene); setMode('full'); cam.look('lobby'); await setTheme(opts.theme); sky.time(hour, true); scene.add(sample); await Promise.all([compile(scene), compile(cards.scene, cards.camera)]); scene.remove(sample);
+  label(show.tag.material); glows(scene); slim(scene); slim(cards.scene); setMode('full'); cam.look('lobby'); await setTheme(opts.theme); sky.time(hour, true); scene.add(sample); await Promise.all([compile(scene), compile(cards.scene, cards.camera)]); scene.remove(sample);
   const api = {
-    step, render, resize, setRatio, setTier, get tier() { return tierName; }, snap: cam.snap, setMode, roll, clearDie, burst, celebrate, calmDown, pickTile, pokeSign, renderer, scene, camera, cam, sky, fx, crew, cards, table, hero, stairs, die, cups, lost: false, dieSettled: false,
-    look(name, id, t) { cam.look(name, id, t); if (name === 'cup' || name === 'close') ctx.watch = cups.get(id); }, addCup(p, d) { const c = crew.add(p, d); label(c.tag.material); return c; }, removeCup: crew.remove, hop: crew.hop, drink: crew.drink, refill: crew.refill, slideBack: crew.slideBack, launch: crew.launch, swap: crew.swap, cheers: crew.gather, bounce: crew.wobbleEdge, pushups: crew.pushups, halt() { crew.halt(); cards.clear(); resTag.visible = false; die.group.visible = false; ctx.watch = null; ctx.diePos = null; },
+    step, render, resize, setRatio, setTier, get tier() { return tierName; }, snap: cam.snap, setMode, roll, clearDie, burst, celebrate, calmDown, pickTile, pokeSign, renderer, scene, camera, cam, sky, fx, crew, cards, table, hero, stairs, die, cups, lost: false, get dieSettled() { return state.dieSettled; }, waterRound: crew.waterRound,
+    look(name, id, t) { cam.look(name, id, t); if (name === 'cup' || name === 'close') ctx.watch = cups.get(id); }, addCup(p, d) { const c = crew.add(p, d); label(c.tag.material); return c; }, removeCup: crew.remove, hop: crew.hop, drink: crew.drink, refill: crew.refill, slideBack: crew.slideBack, launch: crew.launch, swap: crew.swap, cheers: crew.gather, bounce: crew.wobbleEdge, pushups: crew.pushups, halt() { hero.halt?.(); crew.halt(); cards.clear(); show.clear(); },
     moveSign: hero.move, showCard: cards.show, hideCard: cards.hide, flipCard: cards.flip, moveCard: cards.move, cardRect: cards.rect, tilt: cards.tilt, peek: cam.peek, shake: cam.shake, get ratio() { return ratio; },
-    setCalm(v) { calm = v; cam.setCalm(v); crew.calm(v); cards.setCalm(v); }, setSafe: cam.setSafe, setLobby: crew.lobby, mark(i) { hereI = i; }, target(i) { aimI = i; }, glow(i, v = 1) { stairs.tiles[i].glow = v; }, tag(id) { for (const c of cups.values()) c.tagOn = c.id === id ? 1 : 0; ctx.turn = id || ctx.turn; crew.focus(id); }, tagAll(v) { for (const c of cups.values()) c.tagOn = v; }, moveTo(id, i) { cups.get(id).tile = i; },
+    setCalm(v) { calm = v; cam.setCalm(v); crew.calm(v); cards.setCalm(v); setting?.calm?.(v); }, setSafe: cam.setSafe, setLobby: crew.lobby, mark(i) { hereI = i; }, target(i) { aimI = i; }, glow(i, v = 1) { stairs.tiles[i].glow = v; }, tag(id) { for (const c of cups.values()) c.tagOn = c.id === id ? 1 : 0; ctx.turn = id || ctx.turn; crew.focus(id); }, tagAll(v) { for (const c of cups.values()) c.tagOn = v; }, moveTo: crew.place,
     // Tells the scene how the game stands: the sky darkens as the leader closes in on Win.
     progress(list) { if (!list.length) return; const s = [...list].sort((a, b) => b.pos - a.pos), top = s[0].pos; crew.ranks(top > 0 && s.length > 1 && s[1].pos < top ? s[0].id : null, s.length > 2 && s[s.length - 1].pos < s[s.length - 2].pos ? s[s.length - 1].id : null); sky.time((hour = 0.15 + 2.75 * (top / WIN) ** 1.15)); stairs.tiles[WIN].hold = top >= 28 ? 0.35 : 0; },
     warm, shadows, get gpuMs() { return timer.ms; }, get post() { return post; },

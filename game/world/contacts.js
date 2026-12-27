@@ -4,7 +4,7 @@ export function createContacts(scene, n = 110) {
   const g = new THREE.PlaneGeometry(2, 2); g.rotateX(-Math.PI / 2); const k = new THREE.InstancedBufferAttribute(new Float32Array(n), 1); k.setUsage(THREE.DynamicDrawUsage); g.setAttribute('k', k);
   const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, blending: THREE.CustomBlending, blendSrc: THREE.ZeroFactor, blendDst: THREE.SrcColorFactor, blendEquation: THREE.AddEquation, toneMapped: false,
     vertexShader: 'attribute float k; varying vec2 q; varying float a; void main(){ q = position.xz; a = k; gl_Position = projectionMatrix * viewMatrix * instanceMatrix * vec4(position, 1.); }',
-    fragmentShader: 'varying vec2 q; varying float a; void main(){ float r = length(q); float s = 1. - smoothstep(.12, 1., r); s = s * s * .65 + s * .35; vec3 t = mix(vec3(1.), vec3(.10, .09, .20), clamp(s * a, 0., .92)); gl_FragColor = vec4(t, 1.); }' });
+    fragmentShader: 'varying vec2 q; varying float a; void main(){ float r = length(q); float s = 1. - smoothstep(.12, 1., r); s = s * s * .65 + s * .35; vec3 t = mix(vec3(1.), vec3(.10, .09, .20), clamp(s * a, 0., .92)); gl_FragColor = vec4(t, 1.);\n#include <colorspace_fragment>\n}' });
   const o = new THREE.InstancedMesh(g, m, n); o.frustumCulled = false; o.renderOrder = 1; o.count = 0; scene.add(o); const M = new THREE.Matrix4(); let i = 0;
   return {
     begin() { i = 0; },

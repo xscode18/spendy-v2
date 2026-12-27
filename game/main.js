@@ -174,7 +174,7 @@ export async function mount(root, opts = {}) {
     // Decided here, by the secure generator, and written down before anything moves.
     const from = p.pos, n = rollDie(), steps = path(from, n), end = steps[steps.length - 1], seed = (Math.random() * 4294967296) >>> 0;
     p.pos = end; S.pending = true; S.last = { id: p.id, n, from, seed, aim }; countRoll(p, n, from, end); save(); sixes = n === 6 ? sixes + 1 : 0;
-    await seeded(seed, () => world.roll(n, aim)); if (sixes === 3) badges.earn('sixes'); world.look('cup', p.id, 0.34); world.target(end); world.clearDie(); world.mark(-1); await clock.wait(0.06);
+    world.cards?.prep?.(TILES[end]); await seeded(seed, () => world.roll(n, aim)); if (sixes === 3) badges.earn('sixes'); world.look('cup', p.id, 0.34); world.target(end); world.clearDie(); world.mark(-1); await clock.wait(0.06);
     for (let i = 0; i < steps.length; i++) { const last = i === steps.length - 1; await world.hop(p.id, steps[i], i, { last }); if (steps[i] === WIN && !last) { ui.toast('Too far. Bouncing back.'); sfx.oops(); buzz('bounce'); badges.earn('bounce'); await world.bounce(p.id); } }
     if (g !== game) return; world.target(-1); ui.bar(S); world.progress(S.players);
   }
@@ -238,7 +238,7 @@ export async function mount(root, opts = {}) {
     const done = clock.tween(info.chug, (k) => { if (left < 0) return; left = info.chug * (1 - k); draw(Math.max(0.01, left), info.chug); const s = Math.ceil(left); if (s !== last && s > 0) { last = s; sfx.tick(s <= 3); buzz('tap'); } }).then(() => 'done');
     const how = await Promise.race([early, done]); left = -1; if (g !== game) return 'go'; ringAgain = null; ui.ringOff(); if (how === 'done') { sfx.safe(); buzz('result'); } return 'go';
   }
-  async function waterRound() { const g = game; world.look('board', null, 0.5); world.mark(-1); world.tag(null); sfx.drips?.(); await clock.wait(0.2); if (g !== game) return; await show('water', card('water', S.mode)); if (g !== game) return; S.water = false; save(); badges.earn('water'); await close(); }
+  async function waterRound() { const g = game; world.look('board', null, 0.5); world.mark(-1); world.tag(null); sfx.drips?.(); world.waterRound?.(); await clock.wait(0.2); if (g !== game) return; await show('water', card('water', S.mode)); if (g !== game) return; S.water = false; save(); badges.earn('water'); await close(); }
 
   /* ----- the end ----- */
   async function win(p) {

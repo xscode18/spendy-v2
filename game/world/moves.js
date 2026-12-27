@@ -211,7 +211,7 @@ export function createCups(ctx) {
       c.g.position.y = hopY / c.root.scale.x + 0.2 * fat * sin(Math.min(0.6, Math.hypot(ax, az))); c.g.rotation.set(ax, yaw, az, 'ZXY');
       const y = liqY(c.level), rr = liqR(y) * 0.985; c.liq.position.y = y; c.liq.scale.set(rr, 0.55, rr); c.liq.rotation.set(clamp(c.sx - c.pivot.rotation.x * 0.55, -0.42, 0.42), -yaw, clamp(c.sz - c.pivot.rotation.z * 0.55, -0.42, 0.42)); c.liq.visible = c.level > 0.03;
       const o = c.tag.material; o.opacity = lerp(o.opacity, c.hush || (can.on && can.cup === c) ? 0 : c.tagOn, 1 - Math.exp(-real * 9)); c.tag.visible = o.opacity > 0.02;
-      if (c.tag.visible) { c.tp.lerp(pos, c.tp.distanceToSquared(pos) > 9 ? 1 : 1 - Math.exp(-real * 26)); const ts = camera.position.distanceTo(pos) * 0.047; c.tag.scale.set(ts * 3.55, ts, 1); c.tag.position.set(c.tp.x, c.tp.y + hopY + CUP_H * c.root.scale.x + 0.14 + sin(time * 3) * 0.035 * live, c.tp.z); } else c.tp.copy(pos);
+      if (c.tag.visible) { c.tp.lerp(pos, c.tp.distanceToSquared(pos) > 9 ? 1 : 1 - Math.exp(-real * 26)); const ts = camera.position.distanceTo(pos) * 0.047; c.tag.scale.set(ts * 3.55, ts, 1); c.tag.position.set(c.tp.x, c.tp.y + hopY + (CUP_H + (c.g.userData.tall || 0)) * c.root.scale.x + 0.14 + sin(time * 3) * 0.035 * live, c.tp.z); } else c.tp.copy(pos);
     }
   }
   function fidget(c, dt, cur, proud, blue, many) {

@@ -25,7 +25,7 @@ export function createCamera(ctx) {
   const subject = () => { const c = ctx.cups.get(shot.id); if (!c) return null; tilePos(c.tile, look); return c; };
 
   const SHOTS = {
-    lobby() { pt(-3.4, 0, 5.7); pt(3.4, 0, 5.7); pt(-3.3, 3.3, 5.7); pt(3.3, 3.3, 5.7); pt(0, -0.3, 8.7); aim(13 * deg, Math.sin(time * 0.25) * 0.08 + cam.yaw, 0.97, -0.8); },
+    lobby() { pt(-3.4, 0, 5.7); pt(3.4, 0, 5.7); pt(-3.3, 3.3, 5.7); pt(3.3, 3.3, 5.7); pt(0, -0.3, 8.7); aim(8 * deg, Math.sin(time * 0.25) * 0.08 + cam.yaw, 0.97, -0.8); },
     board() { pt(-3.35, 0, 1.2); pt(3.35, 0, 1.2); pt(-3.1, SHELF_Y + 1.5, SHELF_Z); pt(3.1, SHELF_Y + 1.5, SHELF_Z); aim((44 + cam.pitch * 20) * deg, Math.sin(time * 0.21) * 0.014 + cam.yaw, 0.985, 0); },
     // Starts on the whole tray, follows the die across it, and closes in as it settles.
     dice() { const z = ctx.diePos, on = z && !calm ? 1 : 0, k = on * (ctx.dieK || 0), x = on * clamp(z?.x || 0, -2.2, 2.2), w = lerp(2.95, 2.0, k * k * on), mx = clamp(x * (0.2 + 0.55 * k), -1.1, 1.1), mz = on * clamp((z?.z ?? 3) - 3, -1.4, 1.4) * 0.45 * k; pt(-w + mx, 0, lerp(5.1, 4.5, k * on) + mz); pt(w + mx, 0, lerp(5.1, 4.5, k * on) + mz); pt(-w + mx, 0.6, lerp(0.6, 1.5, k * on) + mz); pt(w + mx, 1.2, lerp(0.6, 1.5, k * on) + mz); aim((52 + 5 * k * on) * deg, mx * 0.09 + cam.yaw, 0.97, -0.35); },

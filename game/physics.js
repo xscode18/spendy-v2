@@ -22,9 +22,9 @@ export function throwDie(box, aim = { x: 0, z: 0 }) {
 
 function attempt(box, aim, force) {
   const R = (a, b) => a + Math.random() * (b - a);
-  const p = new THREE.Vector3(R(-0.6, 0.6) - aim.x * 0.6, 3.4, box.z1 + 1.2);
-  const v = new THREE.Vector3(aim.x * 5 + R(-1.6, 1.6), R(-1, 1), -R(7, 9.5) - aim.z * 4);
-  const w = new THREE.Vector3(R(-16, -8), R(-6, 6), R(-9, 9));
+  const p = new THREE.Vector3(R(-0.35, 0.35) - aim.x * 1.5, 3.4, box.z1 + 1.2);
+  const v = new THREE.Vector3(aim.x * 7 + R(-1.1, 1.1) * (1 - Math.abs(aim.x) * 0.6), R(-1, 1) - aim.z * 2, -R(6.6, 8.4) - aim.z * 7);
+  const w = new THREE.Vector3(R(-14, -8), R(-6, 6), R(-6, 6) - aim.x * 9).multiplyScalar(0.85 + aim.z * 0.8);
   const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(R(0, 6), R(0, 6), R(0, 6)));
   const planes = [
     { n: new THREE.Vector3(0, 1, 0), d: box.y, e: 0.42, mu: 0.42 },
@@ -72,6 +72,7 @@ function attempt(box, aim, force) {
     if (i % 2 === 0) frames.push([p.x, p.y, p.z, q.x, q.y, q.z, q.w]);
     still = v.lengthSq() < 0.05 && w.lengthSq() < 0.12 ? still + 1 : 0;
     if (still > 14) break;
+    if (!force && i > 240 * 1.75) return null; // too long to watch: throw again
   }
   // Which of the die's own axes ended up on top?
   let best = -1, up = null;

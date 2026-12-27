@@ -133,7 +133,9 @@ export function giantPrint() {
 
 /* ---------- cans ---------- */
 // Bare brushed aluminium at both ends and in the pinstripes, translucent ink between, cold beads and runs on top.
-export function canPrint(col) {
+const canCache = new Map();
+export const canPrint = (col) => { if (!canCache.has(col)) canCache.set(col, paintCan(col)); return canCache.get(col); };
+function paintCan(col) {
   const W = 1024, H = 512, [c, g] = make(W, H), [o, r] = make(W / 2, H / 2), [h, k] = make(W / 2, H / 2, true), R = rng(col.charCodeAt(1)); r.scale(0.5, 0.5); k.scale(0.5, 0.5); g.fillStyle = '#d9dce0'; g.fillRect(0, 0, W, H); r.fillStyle = 'rgb(255,72,255)'; r.fillRect(0, 0, W, H); k.fillStyle = '#000'; k.fillRect(0, 0, W, H);
   const brush = (a) => { for (let i = 0; i < 900; i++) { const y = R() * H, x = R() * W, l = 60 + R() * 380; g.fillStyle = `rgba(${R() > 0.5 ? '255,255,255' : '40,44,56'},${a * R()})`; g.fillRect(x, y, l, 0.7 + R()); g.fillRect(x - W, y, l, 0.7 + R()); } }; brush(0.2);
   g.fillStyle = col; g.fillRect(0, 44, W, 424); r.fillStyle = 'rgb(255,78,170)'; r.fillRect(0, 44, W, 424); brush(0.09);

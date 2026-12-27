@@ -4,14 +4,14 @@ Read `docs/ART_BIBLE.md`, `docs/DECISIONS.md` and the research notes for your ar
 
 | Owner | Files |
 |---|---|
-| pool | `game/world/themes/pool.js`, `game/world/props.js`, `game/world/sky.js` |
-| themes | `game/world/themes/{rooftop,beach,cabin}.js`, new files in `public/tex` and `public/mdl`, `tools/build-textures.py` |
-| pieces | `game/world/{stairs,table,cups,die,cards,hero}.js`, `game/textures.js` |
+| pool | `game/world/themes/pool-props.js`, `game/world/themes/pool.js`, `game/world/props.js`, `game/world/sky.js` |
+| themes | `game/world/themes/kit.js`, `tools/build-theme-textures.py`, `tools/bake-pines.mjs`, `game/world/themes/{rooftop,beach,cabin}.js`, new files in `public/tex` and `public/mdl`, `tools/build-textures.py` |
+| pieces | `game/world/{cardart,shapes}.js`, `game/world/{stairs,table,cups,die,cards,hero}.js`, `game/textures.js` |
 | motion | `game/world/{moves,fx,camera,contacts}.js` |
 | interface | `game/ui.js`, `game/ui/*`, `game/sendy.css` |
 | audio | `game/audio.js`, `game/audio/*` |
 | features | `game/main.js`, `game/features/*` (not `catalog.js` ids), `tests/features.test.js` |
-| engine | `game/world.js`, `game/world/{shade,bake,post,tiers,meter,assets,common}.js`, `tools/*.mjs` |
+| engine | `game/world/shadow.js`, `game/world.js`, `game/world/{shade,bake,post,tiers,meter,assets,common}.js`, `tools/*.mjs` |
 | packaging | `app/*`, `public/` root files, `scripts/*`, `capacitor.config.ts`, `next.config.ts`, `package.json`, `docs/BUILD.md` |
 
 Never edit `game/board.js`, `tests/rules.test.js`, `tests/driver.js`, `tests/golden.mjs` or `tests/fixtures`. All 104 rules tests must pass at the end. No git commits: the lead commits.
