@@ -8,8 +8,8 @@ import * as T from '../textures.js';
 import { V, tilePos } from './common.js';
 
 // The size for this many players, and how far apart two of them have to stand.
-export const cupSize = (n) => (n < 5 ? 1.05 : n < 9 ? 0.98 : 0.8); const LIP = 0.63;
-const ALONE = [0.35, -0.29], TURN = [0.37, -0.2], CROWD = 0.82, PAIR = 0.9, WAIT = 0.76; // CROWD: three or more on one tile are drawn a little smaller, PAIR: so are two. WAIT: whoever stands beside the player whose turn it is, smaller again
+export const cupSize = (n) => (n < 5 ? 1.05 : n < 9 ? 0.98 : 0.88); const LIP = 0.63;
+const ALONE = [0.35, -0.29], TURN = [0.37, -0.2], CROWD = 0.82, PAIR = 0.9, WAIT = 0.82; // CROWD: three or more on one tile are drawn a little smaller, PAIR: so are two. WAIT: whoever stands beside the player whose turn it is, smaller again
 const ACROSS = [1, 0, 2], NEST = 0.16; // NEST: how far a cup stands out of the one it sits in
 
 export function createSeats({ scene, cups, stairs, turn, ctx }) {

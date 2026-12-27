@@ -81,8 +81,9 @@ export function createExtras(ctx) {
   const queue = []; let showing = false;
   async function unlock({ title, note } = {}) {
     if (!title) return; const a = { title, note }; queue.push(a); if (root.dataset.scene === 'win' && awarded?.strip.isConnected) a.el = hang(a); if (showing) return; showing = true;
-    while (queue.length) { await clear(); if (gone()) return; const a = queue[0]; if (a.el) { queue.shift(); if (!a.el.isConnected) continue; say(`Unlocked: ${a.title}. ${a.note || ''}`); await later(1500); continue; }
-      const el = h('div', { class: 's-plaque' }, h('span', { html: I.pattern }), h('div', {}, h('b', {}, a.title), a.note && h('small', {}, a.note))); ctx.plaques.append(el); say(`Unlocked: ${a.title}. ${a.note || ''}`); let ms = 0, up = false; while (ms < 2500 && !taken() && !gone()) { const t = ctx.dock.dataset.kind === 'turn'; if (up && !t) break; up = t; await later(100); ms += 100; } if (ms >= 1400) queue.shift(); el.classList.add('out'); await later(ctx.still() ? 20 : 300); el.remove(); }
+    while (queue.length) { await clear(); if (gone()) return; const a = queue[0], done = () => root.dataset.scene === 'win'; if (!a.el && done() && awarded?.strip.isConnected) a.el = hang(a); // earned just before the win: a plate too, never a banner over the winner
+      if (a.el) { queue.shift(); if (!a.el.isConnected) continue; say(`Unlocked: ${a.title}. ${a.note || ''}`); await later(1500); continue; }
+      const el = h('div', { class: 's-plaque' }, h('span', { html: I.pattern }), h('div', {}, h('b', {}, a.title), a.note && h('small', {}, a.note))); ctx.plaques.append(el); say(`Unlocked: ${a.title}. ${a.note || ''}`); let ms = 0, up = false; while (ms < 2500 && !taken() && !gone() && !done()) { const t = ctx.dock.dataset.kind === 'turn'; if (up && !t) break; up = t; await later(100); ms += 100; } if (ms >= 1400) queue.shift(); el.classList.add('out'); await later(ctx.still() ? 20 : 300); el.remove(); }
     showing = false;
   }
 

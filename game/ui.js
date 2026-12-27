@@ -29,7 +29,7 @@ export function createUI(root, on) {
   // Tells the game how much of the screen the controls cover. In a wide, short window they sit at the
   // side, so the picture keeps nearly the full height.
   const side = () => { const w = root.clientWidth, t = root.clientHeight; return t > 0 && t < 520 && w > t * 1.2; };
-  const report = () => { const s = side(); root.classList.toggle('s-side', s); const tray = ['lobby', 'win'].includes(dock.dataset.kind); if (dock.dataset.kind === 'turn' && !s) root.style.setProperty('--tape', `${dock.offsetHeight - 56}px`); pack(); on.layout(s ? 0 : top.offsetHeight, s ? (tray ? 8 : 50) : dock.offsetHeight, s && tray ? dock.offsetWidth : 0); };
+  const report = () => { const s = side(); root.classList.toggle('s-side', s); const tray = ['lobby', 'win'].includes(dock.dataset.kind); if (dock.dataset.kind === 'turn' && !s) root.style.setProperty('--tape', `${dock.offsetHeight - 56}px`); pack(); on.layout(s ? 0 : top.offsetHeight, s ? (tray ? 8 : 50) : dock.offsetHeight, s && (tray || dock.dataset.kind === 'turn') ? dock.offsetWidth : 0); };
   let asked = 0; const relayout = () => { if (!side() || asked) return; asked = requestAnimationFrame(() => { asked = 0; report(); }); };
   new ResizeObserver(report).observe(dock); new ResizeObserver(report).observe(root);
 

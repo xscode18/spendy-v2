@@ -307,7 +307,7 @@
 /* ---------- other sizes ---------- */
 @media (min-width:700px) and (min-height:521px){.s-dock>*{max-width:540px}.s-dock{padding-bottom:calc(26px + var(--sb))}.s-modal{align-items:center}.s-modes button{font-size:18px}.s-players,.s-players.more{max-height:172px}.s-where .s-print{width:64px;height:50px}.s-where-name{font-size:19px}}
 @media (max-width:429px){.s-modes button{font-size:14.5px;border-width:6px}}
-@media (max-width:389px){.s-post b{white-space:normal;font-size:14.5px}.s-strip li{min-width:52px;gap:3px;padding:2px 4px 2px 1px}.s-strip .s-dot{width:27px;height:27px;font-size:13px}.s-strip .s-rest-of{padding:0}.s-rest-of button{min-width:36px;padding:0 3px}.s-pick.faces{grid-template-columns:repeat(2,1fr)}.s-lobby .s-btn.big{font-size:21px}}
+@media (max-width:389px){.s-post b{white-space:normal;font-size:14.5px}.s-strip{gap:1px;padding:0 3px!important}.s-strip li{min-width:48px;gap:2px;padding:2px 3px 2px 1px;font-size:17px}.s-strip .s-dot{width:26px;height:26px;font-size:13px}.s-strip .s-rest-of{padding:0}.s-rest-of button{min-width:36px;padding:0 3px}.s-pick.faces{grid-template-columns:repeat(2,1fr)}.s-lobby .s-btn.big{font-size:21px}}
 /* the sixteen colours: eight in a row are too narrow for a finger below 446 px, so a third row, and where there is no height for that, pages */
 @media (max-width:445px) and (min-height:661px) and (min-width:360px){.s-chips{min-height:157px}.s-chips.swatches{grid-template:repeat(3,48px)/repeat(6,minmax(0,1fr));gap:0 1px;padding:7px 0 6px}.s-swatch{height:48px}}
 @media (max-width:445px) and (max-height:660px),(max-width:359px){.s-chips.swatches{grid-template:repeat(2,50px)/none;grid-auto-flow:column;grid-auto-columns:calc(100%/6);gap:6px 0;margin:0;overflow-x:auto}.s-swatch{scroll-snap-align:start}}
