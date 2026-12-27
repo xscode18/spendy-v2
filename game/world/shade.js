@@ -73,7 +73,7 @@ export const gradeU = { uExpose: { value: 1 } };
   float getShadow(sampler2D shadowMap, vec2 size, float intensity, float bias, float radius, vec4 sc){
     sc.xyz /= sc.w; sc.z += bias;
     if (sc.x < 0. || sc.x > 1. || sc.y < 0. || sc.y > 1. || sc.z > 1.) return 1.;
-    { vec2 rim = min(sc.xy, 1. - sc.xy); intensity *= smoothstep(0., .1, min(rim.x, rim.y)); } // the map ends out on the floor: shadows thin out there and never stop at a line
+    { vec2 rim = min(sc.xy, 1. - sc.xy); intensity *= smoothstep(0., .03, min(rim.x, rim.y)); } // the map ends out on the floor: shadows thin out there and never stop at a line
     float scale = size.x / 2048., w = radius * 1.15 * scale, sum = 0.;
     #ifdef ON_TABLE
       w *= 1. + uShK.z * step(abs(vWP.x), 3.2) * step(abs(vWP.z - 3.), 2.2); // without the blocker search: softer under a die that is still in the air

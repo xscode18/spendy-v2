@@ -42,7 +42,7 @@ export function createUI(root, on) {
       for (const o of old) { o.inert = true; o.querySelectorAll('[id]').forEach((x) => x.removeAttribute('id')); } leaving.dataset.kind = dock.dataset.was || ''; leaving.replaceChildren(...old);
       const a = leaving.animate([{ transform: 'none', opacity: 1 }, { transform: 'translateY(46px)', opacity: 0 }], { duration: 170, easing: 'cubic-bezier(.5,0,.9,.5)', fill: 'forwards' }); a.onfinish = () => { if (leaving.contains(old[0])) leaving.replaceChildren(); a.cancel(); };
     }
-    dock.dataset.was = kind || ''; relayout(); if (keys && k.length && (document.activeElement === document.body || !document.activeElement)) dock.querySelector('.s-btn.big:not(:disabled)')?.focus({ preventScroll: true });
+    dock.dataset.was = kind || ''; report(); relayout(); if (keys && k.length && (document.activeElement === document.body || !document.activeElement)) dock.querySelector('.s-btn.big:not(:disabled)')?.focus({ preventScroll: true });
   }
   function toast(text, ms = 2600) {
     const t = h('div', { class: 's-toast' }, h('span', {}, text)); toasts.replaceChildren(t);
