@@ -11,3 +11,4 @@
 - **Bulb colour.** Warm white by default; red, white and blue for parties and wins, so they do not tint the tiles during play.
 - **Timing.** Follows the measured table in `research/game-feel.md`; a typical turn is about a second shorter than before.
 - **Resolution.** The original read iPhone Low Power Mode (30 fps cap) as a slow phone and dropped resolution for good. The new meter ignores a steady capped rate.
+- **three stays at exactly 0.180.0.** Tested on 0.182, 0.187 and 0.188: the custom shading fails to compile there and the board disappears (`research/renderer.md`). `lighting.md` suggested 0.186.1 for softer shadows; the game now has its own, so there is nothing to gain. Upgrading later needs a small shader port.

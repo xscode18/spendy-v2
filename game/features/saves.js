@@ -1,0 +1,66 @@
+// Everything the game keeps on the device: the running game, settings, cup styles and the group's own lists.
+// Nothing read from storage is trusted. A saved game is rebuilt field by field, or refused as a whole.
+import { MODES, MAX_PLAYERS, WIN } from '../board.js';
+import { COLORS, DICE, PLAIN, STYLE, THEMES } from './catalog.js';
+import { cleanStats } from './stats.js';
+
+export const KEYS = { game: 'sendy_v3', prefs: 'sendy_prefs', styles: 'sendy_styles', badges: 'sendy_badges' };
+const LIMIT = 200000;
+export const read = (k) => { try { const s = localStorage.getItem(k); return s && s.length < LIMIT ? JSON.parse(s) : null; } catch { return null; } };
+export const write = (k, v) => { try { v ? localStorage.setItem(k, JSON.stringify(v)) : localStorage.removeItem(k); } catch {} };
+
+const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v), int = (v, a, b) => Number.isInteger(v) && v >= a && v <= b;
+// One line of plain text: no control or direction-changing characters, no runs of spaces, cut by whole characters.
+export const line = (v, max) => (typeof v !== 'string' ? '' : [...v.slice(0, max * 8).replace(/[\u0000-\u001f\u007f-\u009f\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, ' ').replace(/\s+/g, ' ').trim()].slice(0, max).join('').trim());
+export const isColor = (c) => typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c);
+
+/* ----- styles ----- */
+const has = (k, id) => STYLE[k].some(([i]) => i === id);
+export function cleanStyle(s) { const out = { ...PLAIN }; if (isObj(s)) for (const k of Object.keys(PLAIN)) if (has(k, s[k])) out[k] = s[k]; return out; }
+export const nameKey = (n) => line(n, 24).toLowerCase();
+export function readStyles() {
+  const raw = read(KEYS.styles), m = new Map(); if (!isObj(raw)) return m;
+  for (const [k, v] of Object.entries(raw).slice(-200)) if (nameKey(k) && isObj(v)) m.set(nameKey(k), { ...cleanStyle(v), ...(isColor(v.color) ? { color: v.color } : {}) });
+  return m;
+}
+export function saveStyle(name, style, color) {
+  const k = nameKey(name); if (!k) return; const m = readStyles(); m.delete(k); m.set(k, { ...cleanStyle(style), ...(isColor(color) ? { color } : {}) });
+  while (m.size > 200) m.delete(m.keys().next().value); write(KEYS.styles, Object.fromEntries(m));
+}
+export const styleFor = (name) => readStyles().get(nameKey(name)) || null;
+
+/* ----- the group's own dares and rules ----- */
+export function cleanList(a, max = 40, len = 80) { const out = [], seen = new Set(); if (Array.isArray(a)) for (const v of a.slice(0, 400)) { const t = line(v, len), k = t.toLowerCase(); if (t && !seen.has(k)) { seen.add(k); out.push(t); if (out.length >= max) break; } } return out; }
+
+/* ----- settings ----- */
+const level = (v, d) => (typeof v === 'number' && v >= 0 && v <= 1 ? v : d);
+export function cleanPrefs(raw, calm = false) {
+  const p = isObj(raw) ? raw : {};
+  return {
+    sound: typeof p.sound === 'boolean' ? p.sound : true, shake: typeof p.shake === 'boolean' ? p.shake : !calm,
+    music: level(p.music, 0.6), fx: level(p.fx, 0.9), haptics: level(p.haptics, 0.8),
+    theme: THEMES.some((t) => t.id === p.theme) ? p.theme : 'pool', tier: ['low', 'medium', 'high', 'ultra'].includes(p.tier) ? p.tier : undefined, die: DICE.some(([d]) => d === p.die) ? p.die : 'classic',
+    dares: cleanList(p.dares), rules: cleanList(p.rules), seen: p.seen === true,
+  };
+}
+
+/* ----- the running game ----- */
+// Version 3 is what the first release wrote. Version 4 adds stats, cup styles and two flags that say how far a turn got.
+export function loadGame(raw, now = Date.now()) {
+  if (!isObj(raw) || (raw.v !== 3 && raw.v !== 4) || !Object.hasOwn(MODES, raw.mode)) return null;
+  if (!Array.isArray(raw.players) || raw.players.length < 2 || raw.players.length > MAX_PLAYERS) return null;
+  const ids = new Set(), names = new Set(), players = [];
+  for (const q of raw.players) {
+    if (!isObj(q) || !int(q.pos, 0, WIN)) return null; const name = line(q.name, 24), id = typeof q.id === 'string' && /^[\w-]{1,40}$/.test(q.id) ? q.id : null, key = name.toLowerCase();
+    if (!name || !id || ids.has(id) || names.has(key)) return null; ids.add(id); names.add(key);
+    players.push({ id, name, tag: line(q.tag, 2) || name[0].toUpperCase(), pos: q.pos, color: isColor(q.color) ? q.color : COLORS[players.length], rolls: int(q.rolls, 0, 1e6) ? q.rolls : 0, style: cleanStyle(q.style), stats: cleanStats(q.stats) });
+  }
+  if (!int(raw.turn, 0, players.length - 1)) return null;
+  const last = isObj(raw.last) && ids.has(raw.last.id) && int(raw.last.n, 1, 6) && int(raw.last.from, 0, WIN - 1) && int(raw.last.seed, 0, 4294967295) ? { id: raw.last.id, n: raw.last.n, from: raw.last.from, seed: raw.last.seed, aim: { x: aim(raw.last.aim?.x, -1), z: aim(raw.last.aim?.z, 0) } } : null;
+  return {
+    v: 4, mode: raw.mode, players, turn: raw.turn, round: int(raw.round, 1, 1e6) ? raw.round : 1, pending: raw.pending === true, passed: raw.passed === true, water: raw.water === true, last,
+    timers: (Array.isArray(raw.timers) ? raw.timers : []).filter((t) => isObj(t) && Number.isFinite(t.endsAt) && t.endsAt > now - 120000 && t.endsAt < now + 3660000 && line(t.label, 60)).slice(0, 60).map((t, i) => ({ id: line(t.id, 40) || `t${i}`, label: line(t.label, 60), endsAt: t.endsAt, ...(t.rang === true ? { rang: true } : {}) })),
+    rules: (Array.isArray(raw.rules) ? raw.rules : []).filter((r) => isObj(r) && line(r.text, 80)).slice(0, 100).map((r) => ({ by: line(r.by, 24), text: line(r.text, 80) })),
+  };
+}
+const aim = (v, lo) => (typeof v === 'number' && Number.isFinite(v) ? Math.min(1, Math.max(lo, v)) : 0);

@@ -9,6 +9,6 @@ function model(name) { if (!cache.has(name)) cache.set(name, new Promise((r) => 
 // list: [name, x, y, z, turn, scale, { rx, rz, ry, cast }]
 export function addProps(group, theme, list) {
   const by = new Map(); for (const p of list) by.set(p[0], [...(by.get(p[0]) || []), p]); const E = new THREE.Euler(), Q = new THREE.Quaternion(), M = new THREE.Matrix4(), nodes = {};
-  const ready = Promise.all([...by].map(async ([name, spots]) => { for (const [geo, mat] of await model(name)) { const m = new THREE.InstancedMesh(geo, mat, spots.length); spots.forEach(([, x, y, z, turn, s, o = {}], i) => m.setMatrixAt(i, M.compose(V(x, y, z), Q.setFromEuler(E.set(o.rx || 0, o.ry ?? turn, o.rz || 0, 'YXZ')), V(s, s, s)))); m.castShadow = true; m.receiveShadow = true; m.frustumCulled = false; m.name = name; (nodes[name] ||= []).push(m); group.add(m); } }));
+  const ready = Promise.all([...by].map(async ([name, spots]) => { for (const [geo, mat] of await model(name)) { const m = new THREE.InstancedMesh(geo, mat, spots.length); spots.forEach(([, x, y, z, turn, s, o = {}], i) => m.setMatrixAt(i, M.compose(V(x, y, z), Q.setFromEuler(E.set(o.rx || 0, o.ry ?? turn, o.rz || 0, 'YXZ')), V(s, s, s)))); m.castShadow = spots.some((q) => q[6]?.cast !== false); m.receiveShadow = true; m.frustumCulled = false; m.name = name; (nodes[name] ||= []).push(m); group.add(m); } }));
   return { ready, nodes };
 }

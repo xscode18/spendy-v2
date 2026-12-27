@@ -1,0 +1,84 @@
+// The menu: a tray of cards with three painted tabs. Table (this game), Settings, and Your cards.
+import { MAX_PLAYERS } from '../board.js';
+import { sfx } from '../audio.js';
+import { DICE } from '../features/catalog.js';
+import { h, arrows, clockText } from './dom.js';
+import { I } from './icons.js';
+import { die } from './draw.js';
+import { postcards } from './lobby.js';
+
+const TIERS = [[undefined, 'Auto'], ['low', 'Low'], ['medium', 'Medium'], ['high', 'High'], ['ultra', 'Ultra']];
+const MOST = 40;
+
+export function createMenu(ctx) {
+  const { on, btn, dot, sheet, say } = ctx; let back = null, tab = 'table', gone = 0;
+  const card = (title, icon, ...k) => h('section', { class: 's-card' }, h('h3', {}, h('span', { html: I[icon] }), title), ...k);
+  const row = (icon, ...k) => h('li', {}, icon, ...k);
+  const cross = (label, fn) => h('button', { type: 'button', class: 's-x', 'aria-label': label, html: I.x, onclick: () => { sfx.tap(); fn(); } });
+
+  function close() {
+    if (sheet.hidden || sheet.classList.contains('out')) return; const done = () => { sheet.hidden = true; sheet.classList.remove('out'); sheet.replaceChildren(); };
+    ctx.inert(false); clearTimeout(gone); if (sheet.animate && !ctx.still()) { sheet.classList.add('out'); gone = setTimeout(done, 190); } else done();
+    back?.isConnected && back.focus?.({ preventScroll: true }); back = null; on.menuClosed?.();
+  }
+
+  function open(s, prefs, focus) {
+    ctx.prefs = prefs || ctx.prefs; const P = ctx.prefs, lobby = ctx.root.dataset.scene === 'lobby', fresh = sheet.hidden || sheet.classList.contains('out'); clearTimeout(gone); sheet.classList.remove('out');
+    if (fresh) { back = document.activeElement; tab = lobby || focus === 'prefs' ? 'prefs' : focus === 'customs' ? 'customs' : 'table'; }
+    const redraw = (where) => { open(s, P, where); }, now = Date.now(), err = h('p', { class: 's-err', role: 'alert' });
+    const change = (k, v) => { P[k] = v; ctx.sync(); on.prefs(k); };
+
+    /* this game */
+    const timers = s.timers.length ? card('Timers', 'clock', h('ul', { class: 's-list' }, s.timers.map((t) => h('li', { 'data-end': t.endsAt }, h('span', {}, t.label), h('b', { class: 's-left' }, t.endsAt > now ? clockText(t.endsAt - now) : 'Done'), cross(`Clear ${t.label}`, () => { on.clearTimer(t.id); redraw('timers'); }))))) : null;
+    const rules = s.rules.length ? card('House rules', 'crown', h('ul', { class: 's-list' }, s.rules.map((r) => h('li', {}, h('span', {}, r.text, h('small', {}, r.by)), cross(`Drop this rule: ${r.text}`, () => { on.dropRule(r); redraw('rules'); }))))) : null;
+    const name = h('input', { id: 'sendy-join', type: 'text', maxlength: 14, placeholder: 'Someone just showed up', 'aria-label': 'New player name', autocomplete: 'off', autocapitalize: 'words', spellcheck: 'false', enterkeyhint: 'done' });
+    const players = card('Players', 'people', h('ul', { class: 's-list' }, s.players.map((p) => row(dot(p), h('span', {}, p.name, h('small', {}, `tile ${p.pos}`)), cross(`Remove ${p.name} from the game`, () => { if (s.players.length <= 2) { err.textContent = 'You need at least 2 players. End the game instead.'; err.scrollIntoView?.({ block: 'nearest' }); return; } on.kick(p.id); redraw('players'); })))),
+      s.players.length < MAX_PLAYERS && h('form', { class: 's-add', onsubmit: (e) => { e.preventDefault(); const r = on.join(name.value); if (r) { err.textContent = r; name.focus(); } else redraw('players'); } }, name, h('button', { type: 'submit', class: 's-btn blue', 'aria-label': 'Add player', html: I.plus })), err);
+    const how = card('How it works', 'book', h('p', {}, 'Roll, move, do what the tile says. First to land exactly on Win takes it. Roll too high and you bounce back.'), h('p', {}, 'Every 4 rounds is a water round. Anyone can skip any card, no questions.'), h('p', {}, 'Tap any tile on the board to see what it does.'));
+    const end = btn('End this game', () => { if (end.dataset.sure) { close(); on.lobby(); } else { end.dataset.sure = 1; end.textContent = 'Tap again to end it for everyone'; } }, 'cream wide');
+    const photo = on.photo && h('button', { type: 'button', class: 's-btn cream wide', onclick: () => { sfx.tap(); close(); on.photo(); } }, h('span', { html: I.camera }), 'Photo mode');
+
+    /* settings */
+    const toggle = (k, label, icon) => h('button', { type: 'button', class: 's-toggle', role: 'switch', 'aria-checked': String(P[k] !== false), onclick: (e) => { const v = P[k] === false; e.currentTarget.setAttribute('aria-checked', String(v)); change(k, v); sfx.tap(); } }, h('span', { html: I[icon] }), h('span', { class: 'grow' }, label), h('i', { 'aria-hidden': 'true' }));
+    const slider = (k, label, icon, dflt) => {
+      const id = `s-${k}`, v0 = Math.round((typeof P[k] === 'number' ? P[k] : dflt) * 100), out = h('output', { for: id }, String(v0)), r = h('input', { id, type: 'range', min: 0, max: 100, step: 5, style: { '--v': v0 / 100 } });
+      r.value = v0; r.addEventListener('input', () => { r.style.setProperty('--v', r.value / 100); out.textContent = r.value; change(k, r.value / 100); }); r.addEventListener('change', () => sfx.tap());
+      return h('div', { class: 's-slide' }, h('label', { for: id }, h('span', { html: I[icon] }), label), out, r);
+    };
+    const pick = (label, list, current, fn, face) => { const box = h('div', { class: `s-pick${face ? ' faces' : ''}`, role: 'radiogroup', 'aria-label': label }), draw = (c) => box.replaceChildren(...list.map(([k, n]) => h('button', { type: 'button', role: 'radio', 'aria-checked': String(k === c), tabindex: k === c ? 0 : -1, onclick: () => { sfx.tap(); draw(k); fn(k); } }, face && h('span', { html: face(k) }), n))); draw(current); arrows(box, 'button'); return box; };
+    const settings = [
+      card('Sound and feel', 'sound', toggle('sound', 'Sound', 'sound'), slider('music', 'Music', 'music', 0.6), slider('fx', 'Effects', 'cup', 0.9), slider('haptics', 'Vibration', 'buzz', 0.8), toggle('shake', 'Camera shake', 'shake')),
+      card('Setting', 'place', postcards(P.theme || 'pool', (id) => { if (on.theme) { on.theme(id); P.theme = id; } else change('theme', id); if (lobby) ctx.lobbyTop?.(); })),
+      card('Die', 'die', pick('Die', DICE, DICE.some((d) => d[0] === P.die) ? P.die : 'classic', (k) => { if (on.dieSkin) { on.dieSkin(k); P.die = k; } else change('die', k); }, die)),
+      card('Picture quality', 'chip', pick('Picture quality', TIERS, P.tier || undefined, (k) => { on.tier(k); P.tier = k; }), h('p', { class: 's-small' }, 'Auto suits most phones. Go lower if it runs hot or slow.')),
+    ];
+
+    /* custom dares and rules */
+    const editor = (key, title, icon, hint, place) => {
+      const list = () => (Array.isArray(P[key]) ? P[key] : (P[key] = [])), ul = h('ul', { class: 's-list' }), bad = h('p', { class: 's-err', role: 'alert' }), box = h('input', { id: `sendy-my-${key}`, type: 'text', maxlength: 80, placeholder: place, 'aria-label': `New ${title.toLowerCase().replace(/^your /, '').replace(/s$/, '')}`, autocomplete: 'off', enterkeyhint: 'done' });
+      const tell = () => { const out = { dares: P.dares || [], rules: P.rules || [] }; if (on.customs) on.customs(out); else on.prefs(key); }, draw = () => { ul.replaceChildren(...list().map((t, i) => h('li', {}, h('span', {}, t), cross(`Delete: ${t}`, () => { P[key] = list().filter((_, j) => j !== i); tell(); draw(); box.focus({ preventScroll: true }); })))); ul.hidden = !list().length; };
+      draw(); return card(title, icon, h('p', { class: 's-small' }, hint), ul, h('form', { class: 's-add', onsubmit: (e) => {
+        e.preventDefault(); const t = box.value.trim().replace(/\s+/g, ' '); bad.textContent = !t ? 'Write something first.' : list().some((x) => x.toLowerCase() === t.toLowerCase()) ? 'That one is already in.' : list().length >= MOST ? `That’s the max: ${MOST}.` : '';
+        if (!bad.textContent) { P[key] = [...list(), t]; tell(); box.value = ''; draw(); say('Added'); } box.focus();
+      } }, box, h('button', { type: 'submit', class: 's-btn blue', 'aria-label': `Add to ${title.toLowerCase()}`, html: I.plus })), bad);
+    };
+    const customs = [editor('dares', 'Your dares', 'flag', 'Mixed in when someone asks for an idea on a Dare card.', 'Write a dare'), editor('rules', 'Your rules', 'crown', 'Mixed in when someone asks for a suggestion on Make a rule.', 'Write a rule')];
+
+    const pages = { table: lobby ? [how] : [...(focus === 'timers' ? [timers, rules] : [rules, timers]), players, how, photo, end], prefs: settings, customs };
+    const names = [['table', lobby ? 'How to play' : 'Table', lobby ? 'book' : 'people'], ['prefs', 'Settings', 'gear'], ['customs', 'Your cards', 'card']];
+    const body = h('div', { class: 's-body' }), tabs = h('div', { class: 's-tabs', role: 'tablist', 'aria-label': 'Menu pages' }), panes = {};
+    for (const [k, n] of names) { panes[k] = h('div', { role: 'tabpanel', id: `s-pane-${k}`, 'aria-label': n }, pages[k].filter(Boolean)); body.append(panes[k]); }
+    const turnTo = (k) => { tab = k; for (const n in panes) panes[n].hidden = n !== k; [...tabs.children].forEach((b) => { const yes = b.dataset.k === k; b.setAttribute('aria-selected', String(yes)); b.tabIndex = yes ? 0 : -1; }); };
+    tabs.append(...names.map(([k, n, i]) => h('button', { type: 'button', role: 'tab', 'data-k': k, 'aria-controls': `s-pane-${k}`, onclick: () => { sfx.tap(); turnTo(k); body.scrollTop = 0; } }, h('span', { html: I[i] }), n))); arrows(tabs, 'button'); turnTo(tab);
+    const box = h('div', { class: `s-sheet${fresh ? ' in' : ''}`, role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Menu' }, h('header', { class: 's-head' }, h('h2', {}, 'Menu'), h('button', { type: 'button', class: 's-round', 'aria-label': 'Close menu', html: I.x, onclick: () => { sfx.tap(); close(); } })), tabs, body);
+    const y = fresh ? 0 : sheet.querySelector('.s-body')?.scrollTop || 0; sheet.hidden = false; sheet.replaceChildren(box); if (y) body.scrollTop = y; ctx.inert(true); box.querySelector('header button').focus({ preventScroll: true });
+    sheet.onclick = (e) => { if (e.target === sheet) close(); };
+    sheet.onkeydown = (e) => {
+      if (e.key === 'Escape') { close(); return; } if (e.key !== 'Tab') return;
+      const f = [...box.querySelectorAll('button,input')].filter((x) => !x.disabled && x.tabIndex >= 0 && x.getClientRects().length), a = document.activeElement; if (!f.length) return;
+      if (e.shiftKey && a === f[0]) { e.preventDefault(); f[f.length - 1].focus(); } else if (!e.shiftKey && a === f[f.length - 1]) { e.preventDefault(); f[0].focus(); }
+    };
+  }
+  function tick() { sheet.querySelectorAll('li[data-end]').forEach((l) => { const e = +l.dataset.end - Date.now(); l.querySelector('.s-left').textContent = e > 0 ? clockText(e) : 'Done'; }); }
+  return { open, close, tick, get isOpen() { return !sheet.hidden && !sheet.classList.contains('out'); } };
+}

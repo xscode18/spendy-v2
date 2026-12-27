@@ -1,0 +1,41 @@
+// The icon set: solid, stubby shapes like the ones printed on the board tiles. 24 unit grid, soft corners.
+const s = (d, more = '') => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round">${d ? `<path fill-rule="evenodd" d="${d}"/>` : ''}${more}</svg>`;
+const line = (d, w = 3.4) => `<path d="${d}" fill="none" stroke-width="${w}"/>`;
+const hole = (d) => `<path d="${d}" fill="none" stroke="var(--hole,#f3ead9)" stroke-width="1.9"/>`;
+export const I = {
+  menu: s('', line('M5 6.5h14M5 12h14M5 17.5h14', 3.6)),
+  x: s('', line('M6.5 6.5l11 11M17.5 6.5l-11 11', 3.8)),
+  plus: s('', line('M12 5v14M5 12h14', 4.2)),
+  check: s('', line('M5 12.6l4.6 4.7L19 7', 4)),
+  back: s('', line('M14.5 5.5L8 12l6.5 6.5', 4)),
+  clock: s('M10 2h4v2.6h-4zM18.2 5.2l1.6 1.6-1.4 1.4-1.6-1.6zM12 5.6a7.9 7.9 0 1 1 0 15.8 7.9 7.9 0 0 1 0-15.8z', hole('M12 9.4v4.3l2.9 1.8')),
+  board: s('M4 4h6.6v6.6H4zM13.4 4H20v6.6h-6.6zM4 13.4h6.6V20H4zM13.4 13.4H20V20h-6.6z'),
+  cup: s('M4.4 3.6h15.2v2.6H4.4zM5.8 8h12.4l-1.7 12.4h-9z'),
+  gear: s('M10.2 2.8h3.6l.5 2.5 2 .9 2.2-1.4 2.5 2.6-1.4 2.1.8 2 2.6.6v3.4l-2.6.6-.8 2 1.4 2.1-2.5 2.5-2.2-1.4-2 .9-.5 2.5h-3.6l-.5-2.5-2-.9-2.2 1.4L3 18.2l1.4-2.1-.8-2L1.6 13.6v-3.3l2-.5.8-2L3 5.7l2.5-2.5 2.2 1.4 2-.9zM12 8.6a3.6 3.6 0 1 0 0 7.2 3.6 3.6 0 0 0 0-7.2z').replace('viewBox="0 0 24 24"', 'viewBox="-.6 -.4 25.2 25.2"'),
+  share: s('M12 2.6l5 5.2h-3.3v7h-3.4v-7H7zM4 11.4h3.4v7h9.2v-7H20v10H4z'),
+  replay: s('M3 4.4l2.5 1.9A9 9 0 1 1 3.4 14h3.3a5.8 5.8 0 1 0 1.4-5.7l2.3 1.8-7.2 2z'),
+  camera: s('M8.4 4h7.2l1.5 2.6H21v13H3v-13h3.9zM12 9a4.1 4.1 0 1 0 0 8.2A4.1 4.1 0 0 0 12 9z', '<circle cx="12" cy="13.1" r="1.3"/>'),
+  people: s('M8.4 4a3.5 3.5 0 1 1 0 7 3.5 3.5 0 0 1 0-7zM2.2 19.6c0-4.3 2.5-6.8 6.2-6.8s6.2 2.5 6.2 6.8zM16.6 6a2.8 2.8 0 1 1 0 5.6M17 13.4c2.9.2 4.8 2.5 4.8 6.2h-4.2'),
+  crown: s('M3 7.4l4.6 3.8L12 4.6l4.4 6.6L21 7.4l-1.6 9.4H4.6zM4.8 19h14.4v1.2H4.8z'),
+  book: s('M3.6 4.4c3.1-.9 5.9-.5 8.4 1.4 2.5-1.9 5.3-2.3 8.4-1.4v14.4c-3.1-.9-5.9-.5-8.4 1.4-2.5-1.9-5.3-2.3-8.4-1.4z', hole('M12 7v11')),
+  flag: s('M4.6 2.8h2v18.4h-2zM8.4 4.2c3.8-1.7 6.6 1.7 11.4 0v9c-4.8 1.7-7.6-1.7-11.4 0z'),
+  pencil: s('M15.8 3.2l5 5L8.6 20.4l-5.8.8.8-5.8z', hole('M13.4 6.4l4.2 4.2')),
+  bin: s('M9 2.8h6v1.6h5v2.4H4V4.4h5zM5.6 8.8h12.8l-1.2 12.4H6.8z', hole('M10 12v6M14 12v6')),
+  shuffle: s('M16.6 3.4L22 7.2l-5.4 3.8V8.6h-1.4L8.8 17H2.6v-3h4.6l6.4-8.4h3zM2.6 5.6h6.2l1.7 2.3-1.9 2.4-1.4-1.7H2.6zM16.6 13.2L22 17l-5.4 3.8v-2.4h-3l-1.7-2.2 1.9-2.5 1.4 1.7h1.4z'),
+  music: s('M8.4 5.4L19.6 3v12.6a3 2.6 0 1 1-2.6-2.5V7.6l-6 1.3v9.4a3 2.6 0 1 1-2.6-2.5z'),
+  sound: s('M3 9h4l5.4-4.6v15.2L7 15H3z', line('M16 9c1.5 1.8 1.5 4.2 0 6M19 6.4c3 3.3 3 7.9 0 11.2', 2.4)),
+  buzz: s('M8 3.4h8v17.2H8z', line('M4.4 8v8M19.6 8v8M1.6 10v4M22.4 10v4', 2)),
+  shake: s('M7 7h10v10H7z', line('M3 9V4.4h4.6M21 15v4.6h-4.6', 2.6)),
+  chip: s('M6.4 6.4h11.2v11.2H6.4z', line('M9 3v2M15 3v2M9 19v2M15 19v2M3 9h2M3 15h2M19 9h2M19 15h2', 2.2)),
+  die: s('M5 4h14v16H5z', '<g fill="var(--hole,#f3ead9)" stroke="none"><circle cx="8.9" cy="8.3" r="1.6"/><circle cx="15.1" cy="15.7" r="1.6"/><circle cx="12" cy="12" r="1.6"/></g>'),
+  place: s('M3 4.4h18v15.2H3zM5.4 6.8v7.4l3.8-3.6 3 2.7 3.5-4.1 2.9 3.4V6.8z'),
+  card: s('M4 5.6l10.4-2.8 4.2 14.4L8 20.4z', hole('M9 8.6l4.6-1.3M10 12.2l4.6-1.3')),
+  // cup editor tabs
+  color: s('M12 2.6c4 4.8 6.4 8 6.4 11.4a6.4 6.4 0 1 1-12.8 0C5.6 10.6 8 7.4 12 2.6z', hole('M8.9 14.2c.1 1.8 1.2 3 2.9 3.2')),
+  pattern: s('M12 2.6l2.8 6.1 6.6.8-4.9 4.5 1.3 6.6L12 17.3l-5.8 3.3 1.3-6.6-4.9-4.5 6.6-.8z'),
+  lid: s('M7.6 6h8.8l1.4 5H6.2zM3 13h18v3.4H3z'),
+  straw: s('M12.2 9.8L15.4 2.2l5.2 1-.5 2.4-3-.6-2 4.8zM4.4 11.6h15.2l-1.6 9.8H6z'),
+  hat: s('M12 2.4l6 13.4H6zM3 17.6h18v3H3z'),
+  sticker: s('M4 4h16v10l-6 6H4z', hole('M14 19.4V14h5.4')),
+  trail: s('M16 8.4a3.8 3.8 0 1 1 0 7.6 3.8 3.8 0 0 1 0-7.6z', line('M2.8 8h6.4M2.8 12.2h5M2.8 16.4h6.4', 2.6)),
+};
