@@ -9,3 +9,4 @@ playwright-report
 .env*
 certs
 android/app/build
+page

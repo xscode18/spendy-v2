@@ -47,10 +47,11 @@ export function createStairs(scene, theme) {
   const cut = rng(71), shift = (g) => { const u = g.attributes.uv, x = cut() * 7, y = cut() * 7, k = cut() < 0.5 ? -1 : 1; for (let j = 0; j < u.count; j++) u.setXY(j, u.getX(j) * k + x, u.getY(j) + y); return g; };
   for (let r = 0; r < 8; r++) {
     const top = r < 7 ? (r + 1) * RISE : SHELF_Y, prev = r < 7 ? r * RISE : 7 * RISE, d = r < 7 ? PZ : 1.5, zc = r < 7 ? -r * PZ : SHELF_Z + 0.02, zf = zc + d / 2;
-    wood.push(shift(at(softBox(STAIR_W + 0.1, NOSE, d + OUT, 0.032, 2.6), 0, top - NOSE / 2, zc + OUT / 2), r));
+    // The seventh tread runs on under the shelf's riser. It used to stop a hand short, and the bulbs on that riser lit nothing.
+    const ext = r === 6 ? 0.155 : 0; wood.push(shift(at(softBox(STAIR_W + 0.1, NOSE, d + OUT + ext, 0.032, 2.6), 0, top - NOSE / 2, zc + (OUT - ext) / 2), r));
     const h = top - prev - NOSE; paint.push(at(shift(tint(withEdge(softBox(STAIR_W, h, 0.12, 0.012, 2.4, 1), STAIR_W, h), r % 2 ? '#cdbfa4' : '#8a2a2f'), r + 0.3), 0, prev + h / 2, zf - 0.06)); rises.push({ z: zf, y0: prev, y1: top - NOSE });
     // cheeks: solid sides, stepped like the treads
-    for (const s of [-1, 1]) wood.push(shift(at(softBox(0.14, top - NOSE, d - 0.02, 0.02, 2.6, 1), s * (STAIR_W / 2 - 0.08), (top - NOSE) / 2, zc), r + s * 3));
+    for (const s of [-1, 1]) wood.push(shift(at(softBox(0.14, top - NOSE, d - 0.02 + ext, 0.02, 2.6, 1), s * (STAIR_W / 2 - 0.08), (top - NOSE) / 2, zc - ext / 2), r + s * 3));
   }
   wood.push(at(softBox(STAIR_W, SHELF_Y - 0.1, 0.1, 0.02, 2.6, 1), 0, SHELF_Y / 2 - 0.05, SHELF_Z - 0.68));
   const unseen = (c, n) => !(n.y < -0.9 || (n.z < -0.9 && c.z < 8)); // undersides and backs of boards

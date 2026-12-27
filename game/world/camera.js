@@ -1,7 +1,7 @@
 // Camera director. Every moment has a framing; the camera glides between them on critically damped
 // springs, with kicks, shake and slow pushes added on top. With reduced motion it cuts instead.
 import * as THREE from 'three';
-import { V, clamp, lerp, smooth, deg, damp, SHELF_Y, SHELF_Z, tilePos, groundAt } from './common.js';
+import { V, clamp, lerp, smooth, deg, damp, PZ, RISE, TH, SHELF_Y, SHELF_Z, tilePos, groundAt } from './common.js';
 
 export function createCamera(ctx) {
   // The lobby is shot on a wider lens, so the whole name, the board and the sky fit in half a portrait screen.
@@ -44,6 +44,9 @@ export function createCamera(ctx) {
       const row = Math.floor(c.tile / 5), high = row > 1, o = c.root.position, side = Math.abs(look.x) < 0.1 ? (row % 2 ? -1 : 1) : Math.sign(look.x), x = (high ? side * 0.04 : side * 0.58) + (ctx.lean || 0) * 0.7, half = high ? 2.96 : 2.62, y = c.busy ? look.y : o.y, z = o.z;
       if (high) { pt(-3.0, y - 0.55, z + 1.75); pt(3.0, y - 0.55, z + 1.75); } pt(x - half, y - 0.4, z + (high ? 0.5 : 0.75)); pt(x + half, y - 0.4, z + (high ? 0.5 : 0.75)); pt(x, y - 0.4, z + 1.5); if (high) { pt(-3.3, SHELF_Y + 1.55, SHELF_Z); pt(3.3, SHELF_Y + 1.55, SHELF_Z); } else { pt(x, y + 1.9, z - 2.4); pt(x, y + 1.6, z); }
       aim(((high ? 41 : row ? 51.5 : 45) + cam.pitch * 20) * deg, (high ? side * 0.035 : clamp(Math.atan2(x, z - SHELF_Z), -0.14, 0.14)) + Math.sin(time * 0.19) * 0.012 + cam.yaw, high ? 0.965 : 0.985, high ? -0.4 : -0.7); // low enough for the words on the giant cup to clear the bar at the top
+      // Where the top of the tape would cut through a row of tiles, the picture moves down until that row is behind it and the tape meets a riser.
+      if (high) { const tv = Math.tan((lens * deg) / 2), L = (-1 + (2 * (safe.bottom - 36)) / H) * tv, over = (py, pz) => { q.set(0, py, pz).sub(cam.gp); return q.dot(u) - L * q.dot(f); };
+        for (let j = 0; j < row; j++) { const back = over((j + 1) * RISE + TH, -j * PZ - 0.5); if (back > 0 && over((j + 1) * RISE, 0.54 - j * PZ) < 0) { cam.gp.addScaledVector(u, back); cam.gt.addScaledVector(u, back); break; } } }
     },
     close() { const c = subject(); if (!c) return; const o = c.root.position, m = ctx.lean || 0, x = clamp(o.x, -2.4, 2.4) + m * 0.2, half = 1.3 + Math.abs(m) * 0.2, y = look.y, z = o.z; pt(x - half, y - 0.25, z + 0.6); pt(x + half, y - 0.25, z + 0.6); pt(x, y + (m ? 2.35 : 1.95), z); aim((23 + (ctx.pour || 0) * 13 + cam.pitch * 20) * deg, x * -0.1 + dodge + Math.sin(time * 0.3) * 0.02 + cam.yaw, 0.95, -0.2); },
     // Two cups about to trade places: both tiles, with air above for the higher one. It depends on nothing that moves, so
@@ -56,7 +59,7 @@ export function createCamera(ctx) {
     // It stays tight on the leap, a little ahead of the cup so it never runs out of the picture, and only opens up to the whole name once the winner is down.
     win() { const k = calm ? 1 : 1 - Math.exp(-since * 1.15), z = calm ? 1 : 1 - Math.exp(-Math.max(0, since - 0.95) * 1.5), o = ctx.podium, yaw = lerp(-0.75, -0.24, k) + Math.sin(time * 0.3) * 0.03 * k * sway(), top = o.y + 2.13 + 2.55 * (ctx.cups.get(shot.id)?.g.userData.tall || 0) + 0.55; pt(lerp(1.6, -3.8, z), SHELF_Y - 0.16, SHELF_Z + 0.5); pt(lerp(5, 3.42, z), SHELF_Y - 0.16, SHELF_Z + 0.5); pt(o.x - 0.8, top, o.z); pt(o.x + 1.28, top, o.z); aim(lerp(20, 7, k) * deg, yaw + cam.yaw, 0.985, -0.6);
       // The panel must not cut through the first row of tiles, seen from the edge there: its top meets the bare riser just under the bulbs. `e` is the height on that riser behind the panel's edge.
-      q.copy(f).addScaledVector(u, (-1 + (2 * (safe.bottom - 10)) / H) * Math.tan((lens * deg) / 2)); const e = cam.gp.y + (q.y * (SHELF_Z + 0.77 - cam.gp.z)) / q.z, up = Math.max(0, SHELF_Y - 0.3 - e) * smooth(SHELF_Y - 0.95, SHELF_Y - 0.7, e) * z; cam.gp.y += up; cam.gt.y += up; },
+      q.copy(f).addScaledVector(u, (-1 + (2 * (safe.bottom - 10)) / H) * Math.tan((lens * deg) / 2)); const e = cam.gp.y + (q.y * (SHELF_Z + 0.77 - cam.gp.z)) / q.z, up = Math.max(0, SHELF_Y - 0.25 - e) * smooth(SHELF_Y - 0.95, SHELF_Y - 0.7, e) * z; cam.gp.y += up; cam.gt.y += up; },
   };
   // For the close-up: the smallest turn that keeps other cups from standing in front of the drinker.
   function clearView(id) {

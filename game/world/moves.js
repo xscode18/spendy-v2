@@ -93,7 +93,7 @@ export function createCups(ctx) {
     if (t) { c.busy = c.hush = true; c.sv = -6.5; await hold([c], 0.07); fx.dustRing(c.root.position, 6, 0.9, 1); await travel(c, to, t * 0.8, h, { air: 0.18, flip: cups.size > 8 ? 0 : 1, along: ease.io }); land(c, 9, 9); if (!quiet) { sfx.hop(step); buzz('hop'); } return; }
     // The last few tiles before Win play a touch slower, and the camera leans in.
     const near = to > c.tile && to >= WIN - 3 && !calm ? 1 : 0; if (near) cam.push(0.05 + (to - WIN + 3) * 0.035); tilePos(to, p0); tilePos(c.tile, p1); const dir = p0.x - p1.x; c.busy = true; c.sv = -4.8; c.lvz += dir * 0.9; await hold([c], 0.04); stairs.press(c.tile, 1.4);
-    await travel(c, to, (last ? 0.215 : 0.2) + near * 0.03, last ? 1.12 : 0.95, { air: last ? 0.15 : 0.12 }); land(c, last ? 9 : 6.5, last ? 10 : 5); c.lvz -= dir * (last ? 1.5 : 0.8);
+    await travel(c, to, (last ? 0.215 : 0.2) + near * 0.03, last ? 1.32 : 0.92, { air: last ? 0.21 : 0.17 }); land(c, last ? 10.5 : 7, last ? 15 : 6); c.lvz -= dir * (last ? 1.5 : 0.8);
     if (last) { clock.hold?.(35); cam.kick(0, -0.06, 0); sfx.hop(step); sfx.land(); buzz('land'); if (near) cam.push(0); } else { sfx.hop(step); buzz('hop'); }
   }
   async function drink(id, amount = 0.3) {

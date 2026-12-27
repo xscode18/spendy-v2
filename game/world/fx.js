@@ -281,7 +281,9 @@ export function createFx(scene, { quality }) {
       dusk = sky.night ?? 1;
       if (sky.sun) { L.uSun.value.copy(sky.dir); L.uSunC.value.copy(sky.sun.color).multiplyScalar(sky.sun.intensity / Math.PI); L.uSky.value.copy(sky.hemi.color).multiplyScalar(sky.hemi.intensity * 0.32 + 0.24); L.uGnd.value.copy(sky.hemi.groundColor).multiplyScalar(sky.hemi.intensity * 0.32 + 0.1); for (let i = 0; i < 3; i++) tmp.copy(U.uBulb.value[i]).multiplyScalar(0.035), L.uSky.value.add(tmp), L.uGnd.value.add(tmp); }
       stepBulb(dt, time, sky.bulbK); U.uFlash.value.add(pulse).multiplyScalar(Math.exp(-dt * 3.4)); pulse.setRGB(0, 0, 0);
-      if (show > 0) { next -= dt; if (next < 0 && !calm) { next = rand(0.35, 0.8); const k = (17 - deep) / 64, z = deep + rand(-5, 5) * k; firework(dp.set(skyX - (z + 9) * 0.255 + rand(-9, 9) * k, 4.8 + rand(9.8, 16.4) * k, z), k); } if (Math.random() < dt * (calm ? 9 : 26) * Q.fx) conf1(dp.set(rand(-5, 5), 12, rand(-13, -5)), dv.set(rand(-1, 1), -1, rand(-0.5, 1.5))); }
+      if (show > 0) { next -= dt; if (next < 0 && !calm) { next = rand(0.35, 0.8); const k = (17 - deep) / 64, z = deep + rand(-5, 5) * k;
+        // No shell climbs straight up behind a cup on the name: its trail stood on the rim like a lit candle.
+        for (let i = 0; i < 6; i++) { dp.set(skyX - (z + 9) * 0.255 + rand(-9, 9) * k, 4.8 + rand(8, 14) * k, z); const at = (x, zz) => (x - eye.x) / Math.max(1, eye.z - zz); if (!eye || ![-1.2, 1.28, 2.5].some((x) => Math.abs(at(dp.x, dp.z) - at(x, SHELF_Z)) < 0.026)) break; } firework(dp, k); } if (Math.random() < dt * (calm ? 9 : 26) * Q.fx) conf1(dp.set(rand(-5, 5), 12, rand(-13, -5)), dv.set(rand(-1, 1), -1, rand(-0.5, 1.5))); }
       stepShells(dt); stepLamp(dt, time); stepSparks(dt, time); stepSmoke(dt); stepBeads(dt, time); stepWet(dt); stepLashes(dt); stepRopes(dt); stepMotes(dt, sky.night); stepConf(dt, time); stepPong(dt);
     },
     contacts(k) { for (const b of pong.items) if (b.on) { const g = groundAt(b.p.x, b.p.z); k.add(b.p.x, g, b.p.z, 0.13, b.p.y - 0.16 - g, 0.9); } },
