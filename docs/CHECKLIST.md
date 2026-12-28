@@ -1,8 +1,8 @@
 # Checklist
 
-The brief, line by line. First checked on 27 December 2026 by an inspector who built none of it, by opening the code, running the tests and looking at pictures. Brought up to date the same day after the last test run and the ninth look round, both on the version that ships: commit `73969e5`, build `78fb2c0bb9`. **No real phone was used, and no frame rate was measured.**
+The brief, line by line. First checked on 27 December 2026 by an inspector who built none of it, by opening the code, running the tests and looking at pictures. Brought up to date on 28 December, after the new ending was built and every test was run again, on the version that ships: commit `6bb537a`, build `1330633187`. Rounds 1 to 9 of the look are from before the new ending; round 10 looked at the ending only. **No real phone was used, and no frame rate was measured.**
 
-**195 requirements:** 157 done, 24 partly done, 2 not done, 10 dropped by the owner, 2 given to the owner in chat.
+**202 requirements:** 162 done, 26 partly done, 2 not done, 10 dropped by the owner, 2 given to the owner in chat.
 
 **The game does not pass the brief's own look bar yet.** The bar is 8 or more for every item, an average of 9, and no automatic fail. The last round gave an average of about 8.6, a lowest mark of 7, and found one automatic fail (section 11).
 
@@ -11,10 +11,9 @@ Final pictures are in `docs/after/`. Pictures named without a folder are in `doc
 ## What can still be closed on this machine
 
 1. **The outline of the cup whose turn it is, on a shared tile,** breaks into dashes that change every frame. This is the automatic fail.
-2. **Marks of 7:** snow on the cabin steps looks painted on; initials on shared tiles are only 5 to 6 px tall; while the die lies, the board is pushed against the right edge of the screen.
-3. **The cup whose turn it is can be hidden** behind the tape or Roll in a low, wide window, and on short phones it hops out of the top of the picture for up to 0.2 s.
+2. **Marks of 7:** snow on the cabin steps looks painted on; initials on shared tiles are only 5 to 6 px tall and cups hide the picture on their tile; while the die lies, the board is pushed against the right edge and its top row goes under the score bar; with 16 players the ending is crowded.
+3. **The cup whose turn it is can be hidden** in a very low, wide window: at 568x320 on 2 of 34 tiles, on none at the seven other sizes tried. On short phones it hops out of the top of the picture for up to 0.2 s.
 4. **Table ready behind the lobby** later than 4 s when the processor is slowed 4 times. Painting the textures in a worker is the next step (`PERFORMANCE.md`).
-5. **An achievement plate can cover the winner** at 320x568 for as long as it shows.
 
 Two more are partly done by choice or by nature: no benchmark at the start, and some garbage in the frame loop. Everything else marked partly done needs a real phone, a person's ears, or Xcode and Android Studio.
 
@@ -52,11 +51,11 @@ Two more are partly done by choice or by nature: no benchmark at the start, and 
 | Drag to look around, tap a tile to read it | done | `main.js` lines 305 to 311; both tried in the real game today |
 | Save and resume; an old `sendy_v3` save loads | done | `rules.test.js`: "loads a sendy_v3 save with everything intact"; `features.test.js` "upgrades a v3 save" |
 | Die from `crypto.getRandomValues`, decided before the animation | done | `rules.test.js`: "comes from crypto", "is decided before the animation" |
-| The die always lands on that number | done | `engine.test.js`: "shows the number the game decided, in 1,000 simulated throws". Final run: 1,000 fresh random throws, 0 wrong, 0 not flat, 0 outside the tray |
+| The die always lands on that number | done | `engine.test.js`: "shows the number the game decided, in 1,000 simulated throws". Final run: 1,000 fresh random throws, mean 1.40 s, longest 1.84 s, 0 wrong, 0 not flat, 0 outside the tray |
 | Nothing changes the odds in Classic | done | `rules.test.js`: "is fair" (60,000 rolls); no feature touches `rollDie` |
 | "made by Xavier.balls" in the lobby | done | `rules.test.js`: "shows the credit"; `before-now.jpg` |
 | Sendy name, solo cup, red, white, blue and gold kept | done | `before-now.jpg` |
-| Classic plays exactly as before | done | All 104 tests in `rules.test.js` pass; the other files bring it to 357. Final run: 25 whole games in the real game, 0 differences from the rules |
+| Classic plays exactly as before | done | All 104 tests in `rules.test.js` pass; the other files bring it to 416. Final run: 27 whole games in the real game, 2,277 turns, 0 differences from the rules. What happens after the first Win is new, because the owner asked for it (section 13) |
 | Party+ switch in the lobby | **dropped by the owner** | Owner: Classic only (`DECISIONS.md`, Scope) |
 
 ## 3. Plan and working method
@@ -64,7 +63,7 @@ Two more are partly done by choice or by nature: no benchmark at the start, and 
 | Requirement | State | Evidence |
 |---|---|---|
 | Work on a branch, never on main | done | `git branch`: `claude/sendy-overhaul`; no remote copy of it |
-| Pinned, builds, runs | done | A clean copy of commit `73969e5`: `npm install`, `npm run build`, `npm run dev` and `npm run preview` all work, no build warnings |
+| Pinned, builds, runs | done | A clean copy of the earlier commit `73969e5`: `npm install`, `npm run build`, `npm run dev` and `npm run preview` all work, no build warnings. `npm run build` repeated on `6bb537a`: no errors |
 | Rules tests before any visual change | done | Commit `62e2914` comes before `f87c38e` |
 | Before pictures at 390x844 and 360x740, every scene | done | `docs/before`: 26 pictures in each size |
 | Baseline draw calls, triangles, texture memory, frame time | done | `docs/before/stats-*.json`; memory in `research/mobile.md` section 1 |
@@ -163,7 +162,7 @@ Two more are partly done by choice or by nature: no benchmark at the start, and 
 | New cup drops in and reacts; players pick a colour | done | `dropIn` in `moves.js`; colour page in `settings-editor-places.jpg` |
 | Touch targets at least 48 px | done | Reach probed in the browser at 390x844 and 320x568 after the change: every control that is fully in view reaches 48 or more in the lobby, the cup editor and a turn. A chip half scrolled out of the list has less until it is scrolled in |
 | Correct around notches and home bars | **partly done** | `env(safe-area-inset-*)` throughout `sendy.css`; no real notch was tried |
-| Small phones, 320x568 | done | Make a rule went from 167 to 214 px wide and Swap from 165 to 209, text about 16 px high instead of 12; other cards 259 (`small-touch-cooler.jpg`). Final run with 16 of the longest names: no control off screen. Small faults left: an achievement plate can cover the winner while it shows, and the initial "Wm" is 4 px wider than its dot |
+| Small phones, 320x568 | done | Make a rule went from 167 to 214 px wide and Swap from 165 to 209, text about 16 px high instead of 12; other cards 259 (`small-touch-cooler.jpg`). Final run with 16 of the longest names: no control off screen. Achievements earned by the last move now hang in the rundown and no longer cover the winner. Small fault left: the initial "Wm" is 4 px wider than its dot |
 | Tall phones and tablets | done | 390x844 and 820x1180 looked at: `tablet.jpg` |
 | Landscape without breaking | **partly done** | Cards and buttons do not overlap (`landscape.jpg`), 1180x820 is fine, and touch phones show a "turn upright" sign. In a low desktop window the cup whose turn it is, or its plate, is covered on 6 of 34 tiles at 844x390, 15 at 667x375 and 19 at 568x320 |
 | Never colour alone | done | Initials on every dot, outlines per tile family, ticks on choices |
@@ -185,12 +184,12 @@ Two more are partly done by choice or by nature: no benchmark at the start, and 
 |---|---|---|
 | Four tiers with the listed features | done | `tiers.js` |
 | 60, 60, 60 (never under 45) and 30 frames a second | **partly done** | No phone and no graphics chip here, so no frame rate is claimed |
-| Under 150 draw calls | done | `peaks.mjs`, a whole game with 16 dressed cups on High, final code, twice: pool 145, beach 147, cabin 141, rooftop 144 |
-| Under 300,000 triangles | done | Same runs, the higher of the two: pool 266,347, beach 239,673, cabin 290,032, rooftop 247,357 |
-| Under 200 MB of graphics memory | done | Same runs: pool 199.3, beach 190.4, cabin 191.7, rooftop 193.1 MB. The pool has only 0.7 MB to spare. Needs ASTC, which phones have. Ultra is over on purpose |
-| First playable screen in under 4 s on 4G | **partly done** | Final build, 4G, processor not slowed, drawing left out: lobby 1.4 s, table 2.6 s. With software drawing the table took 13.3 s. Slowed 4 times (earlier build): lobby 1.8 to 2.0 s, table 6.7 to 7.4 s. No phone timed |
+| Under 150 draw calls | done | `peaks.mjs`, a whole game with 16 dressed cups on High, final code: pool 144, beach 142, cabin 138, rooftop 142 |
+| Under 300,000 triangles | done | Same runs: pool 278,957, beach 248,083, cabin 277,465, rooftop 256,103 |
+| Under 200 MB of graphics memory | done | Same runs: pool 199.9, beach 191.1, cabin 192.4, rooftop 193.7 MB. **The pool has only 0.1 MB to spare.** Needs ASTC, which phones have. Ultra is over on purpose |
+| First playable screen in under 4 s on 4G | **partly done** | Final build, 4G: lobby 1.4 s, table 2.7 s with drawing left out, 12.7 s with this machine's software drawing. Processor slowed 4 times: lobby 1.9 s, table 7.3 s. Slow 4G: lobby 6.8 s. No phone timed |
 | Download under 15 MB | done | Final build prints 10.3 MB, 4.6 of it later |
-| No memory growth over 10 games | done | `soak.mjs 10 high` on the final build: graphics memory, textures and shaders flat, script memory +1.1 MB from game 2 to 10. A longer run on Low levelled off at 17.0 to 17.2 MB from game 10 to 23, then stopped at game 24 without a rematch button. The tester puts that down to the tool; it was not proven |
+| No memory growth over 10 games | done | `soak.mjs 10 high` on the final build: script memory +0.8 MB from game 2 to 10. Graphics memory moves between 114 and 139 MB, because up to three printed cards are kept ready at 12 MB each and dropped again. Followed over 260 steps of play: it goes up and down between the same values and does not climb. Shapes and shaders flat |
 | Tier picked by itself, steps down when slow, manual choice | done | `engine.test.js` "adaptive quality" |
 | Quick benchmark at the start | **partly done** | On purpose there is none: a chip and screen table first, then the real frames of the first seconds correct it. Reason in `DECISIONS.md` |
 | Instancing, merging, shared materials, packed textures, pooled particles | done | `batch.js`, `pack.js`, `fx.js`; `astc.test.js` |
@@ -208,8 +207,8 @@ Two more are partly done by choice or by nature: no benchmark at the start, and 
 | 2. Cup customizing, saved per name | done | `settings-editor-places.jpg`; `features.test.js` "cup styles" |
 | 3. Four settings with own light, props, weather, music, tray | done | `themes.jpg`, `docs/after/hero.jpg`; the pool replaces the backyard; `audio.test.js` one song per setting. The snow on the cabin steps is the weakest surface (mark 7, section 11) |
 | 4. Awards on a podium | done | `win-winnercard-chug-16-replay-night.jpg`; `features.test.js` "stats and awards" |
-| 5. Winner card with the share sheet | done | Final run: 1080x1920 PNG by download and by share sheet, on four levels and settings; a cancelled share leaves nothing behind. `features.test.js` "uses the share sheet, respects a cancel". Real share sheet not tried |
-| 6. Slow-motion replay of the winning move | done | `features.test.js` "replay". Final run, four levels and settings: 6 to 8 s, ends on the win screen, nothing changed, a tap skips it |
+| 5. Winner card with the share sheet | done | Final run: 1080x1920 PNG by download and by share sheet; a cancelled share leaves nothing behind. `features.test.js` "uses the share sheet, respects a cancel". Real share sheet not tried |
+| 6. Slow-motion replay of the winning move | done | `features.test.js` "replay". Final run: about 7 s, ends on the places, no cup moved by it, a tap skips it |
 | 7. Chaos events | **dropped by the owner** | Classic only |
 | 8. Power-ups | **dropped by the owner** | Classic only |
 | 9. Mini-games | **dropped by the owner** | Classic only |
@@ -243,23 +242,23 @@ Two more are partly done by choice or by nature: no benchmark at the start, and 
 
 | Requirement | State | Evidence |
 |---|---|---|
-| Rubric: every item 8 or more, average 9 | **not done** | **Round 9, on what ships: average about 8.6, lowest single mark 7.** Table below |
+| Rubric: every item 8 or more, average 9 | **not done** | **Round 9, the whole game before the new ending: about 8.6, lowest 7. Round 10, the ending only, two fresh reviewers: 7.55 and 7.7, lowest 7.** Three things they marked down were fixed afterwards and not scored again. Tables below |
 | No automatic fail: clipped text | done | None seen in round 9. Name plates slide in at the side and keep their tail over the cup: `plate-water-deck.jpg`, first picture. Final run: plates inside the picture on all tiles at six sizes, also with 14 letters at the three smallest |
-| No automatic fail: the other twelve | **not done** | **One confirmed: shimmer.** On a shared tile the pale outline of the cup whose turn it is breaks into dashes at the rim, different in every frame: `docs/after/390x844/board-16.jpg`. The other eleven: none seen in round 9, and no page errors in 25 games. Cabin motion was not looked at |
-| Rules tests pass | done | Final run: `npx vitest run`, 357 of 357, 104 of them the rules. Repeated on a clean copy: the same |
-| Full games: 2, 3, 8, 16 players, 3 modes | done | `rules.test.js` "whole games": all 12. Final run: 25 games on the finished build, 1,564 turns, 0 rule differences, 0 stuck, 0 errors |
-| Full games in all settings | done | The 25 games cover all four settings, on Low. Two more on Medium and two on Ultra, all won without errors. High was played with `peaks.mjs` and `soak.mjs` |
+| No automatic fail: the other twelve | **not done** | **One confirmed: shimmer.** On a shared tile the pale outline of the cup whose turn it is breaks into dashes at the rim, different in every frame: `docs/after/390x844/board-16.jpg`. The other eleven: none seen in round 9, and no page errors in 27 games on the final build. Cabin motion was not looked at |
+| Rules tests pass | done | Final run: `npx vitest run`, 416 of 416, 104 of them the rules and 49 the new ending |
+| Full games: 2, 3, 8, 16 players, 3 modes | done | `rules.test.js` "whole games": all 12. Final run: 27 games on the finished build, 2,277 turns, 0 rule differences, 0 stuck, 0 errors. Several were played on until everybody was home |
+| Full games in all settings | done | The 27 games cover all four settings, on Low. On the earlier build `78fb2c0bb9` also two on Medium and two on Ultra. High was played with `peaks.mjs` and `soak.mjs` |
 | Full games in Party+ | **dropped by the owner** | Classic only |
-| Every tile and card triggered and pictured | done | 18 card pictures in two sizes in `docs/after`; every card type came up in all three modes in the 25 games. The Easy night shotgun card has no picture of its own |
+| Every tile and card triggered and pictured | done | 18 card pictures in two sizes in `docs/after`; every card type came up in all three modes in the full games. The Easy night shotgun card has no picture of its own |
 | Every event, power-up and mini-game pictured | **dropped by the owner** | Classic only |
-| Refresh in the middle of a roll and a card | done | Final run: 42 of 42 interruptions, 7 moments by refresh, hide, rotate, join and remove, each played on to a win or a rematch; `features.test.js` "refresh at every step" |
-| Lock, call, app switch, rotate | **partly done** | Hiding, showing and rotating at 7 moments worked in the final run, but hiding was simulated. A real call, lock screen or app switch was not tried |
-| Join and remove at awkward moments, active player too | done | `features.test.js` "removing people at every step". Final run: up to 16 joined, then the active player removed 14 times in a row, always the right next player |
+| Refresh in the middle of a roll and a card | done | Final run: 135 of 135 interruptions (15 moments, 9 kinds: refresh, hide, rotate, join, remove the active or another player, menu, change of setting, graphics taken away), each played on to the end; 30 of 30 changes of setting or level in the middle of a move; `features.test.js` "refresh at every step" |
+| Lock, call, app switch, rotate | **partly done** | Hiding, showing and rotating at 15 moments worked in the final run, but hiding was simulated. A real call, lock screen or app switch was not tried |
+| Join and remove at awkward moments, active player too | done | `features.test.js` "removing people at every step". Final run: part of the 135 above, and the winner or others removed while the question or the results are up |
 | Longest names, 16 on one tile, very small and large screens | done | Final run: 16 longest names at 320x568, 390x844, 844x390 and 820x1180, no control off screen; 16 on one tile at 6 places, all left one by one correctly |
 | Old save loads; 1,000 throws | done | Final run: 4 of 4 old `sendy_v3` saves went on and were won, 5 of 5 damaged ones were refused. Throws: section 2 |
-| Production build without errors, offline works | done | Final run: `npm run build` and `npm run test:offline` both exit 0 |
+| Production build without errors, offline works | done | Final run: `npm run build` and `npm run test:offline` both exit 0; first visit, update and broken download over a real server too |
 | This checklist | done | You are reading it |
-| Fix what is not done, then run every test again | **partly done** | Every test was run again after the last code change: no blocker, three small faults, all in the list at the top. Not everything was fixed |
+| Fix what is not done, then run every test again | **partly done** | Every test was run again after the last code change, nothing failed. The list at the top was not all fixed |
 | Honest about real hardware | done | `PERFORMANCE.md` says no phone was tested; so does this list |
 
 ### Look rounds
@@ -274,9 +273,10 @@ Two more are partly done by choice or by nature: no benchmark at the start, and 
 | 6 | 7.93 | 6 |
 | 7, two critics | 8.32 and 8.34 | 7.5 and 7 |
 | 8 | 8.12 | 6.5 |
-| **9, on what ships** | **about 8.6** | **7** |
+| 9, the whole game, before the new ending | about 8.6 | 7 |
+| **10, the new ending only, two reviewers** | **7.55 and 7.7** | **7** |
 
-Critics differ, so small differences between rounds mean little.
+Critics differ, so small differences between rounds mean little. Round 10 judged pictures taken before three last fixes: the board that was too short after a quick page turn, the sign cut by the board, and the "More" tag on top of a name.
 
 | Round 9 | Average | Lowest | Where it was lowest |
 |---|---|---|---|
@@ -297,9 +297,21 @@ Seen in round 9: all 26 pictures at 390x844, 10 of 26 at 360x740, and the pictur
 
 | Requirement | State | Evidence |
 |---|---|---|
-| Finished game on its branch, clean build | **partly done** | On `claude/sendy-overhaul`, commit `73969e5`, clean build. Not finished by the brief's own bar (section 11). The final pictures, the clip and two changed tools are not committed yet |
-| Before and after for every scene, short gameplay capture | done | All 26 scenes in two sizes in `docs/before` and `docs/after`, pairs in `docs/after/side-by-side`; `docs/after/gameplay.mp4`, 34 s. The clip has no sound and was drawn frame by frame, so it says nothing about speed |
+| Finished game on its branch, clean build | **partly done** | On `claude/sendy-overhaul`, game code as of `6bb537a`, clean build. Not finished by the brief's own bar (section 11) |
+| Before and after for every scene, short gameplay capture | done | All 26 scenes in two sizes in `docs/before` and `docs/after`, pairs in `docs/after/side-by-side`; the new ending in `docs/after/ending.jpg`; `docs/after/gameplay.mp4`, 50 s. The clip has no sound and was drawn frame by frame, so it says nothing about speed |
 | Short summary: changed, added, cut and why | **given in chat** | Not in the repository |
 | Performance table and what still needs a phone | done | `PERFORMANCE.md` |
 | Steps to run on Windows and open on a phone over Wi-Fi | done | `BUILD.md` steps 1 to 3. Every `npm` command was run on Linux from a clean copy and the page answered at the computer's network address. Not tried on Windows or from a phone |
 | The 5 things to improve next | **given in chat** | Not in the repository |
+
+## 13. Asked for later: the new ending and the phone app
+
+| Requirement | State | Evidence |
+|---|---|---|
+| When someone wins, the others can keep going or finish | done | Keep going / Finish game; `ending.test.js`, `docs/after/ending.jpg` |
+| The question comes back every time a player gets home | done | Asked while two or more are left. With one left there is nobody to race, so the results open by themselves; a game of two is therefore never asked. Checked in the 27 games |
+| Leaderboard animation at the end | done | Podium fills from the last place to the first; `docs/after/gameplay.mp4`, second half |
+| Rundown: most sips and more | done | Totals, everyone's sips in order, awards for the rest. Sips are what the cards told people to drink; nobody can check what was really drunk |
+| Old saves and saves in the middle of the question | done | 4 of 4 old `sendy_v3` saves, refresh on the question and on the results |
+| An app for Android | **partly done** | The test app builds, installs and starts in an emulator, and starts again after a crash. **Its screen was never seen:** the emulator's own web engine crashes on every page, even an empty one. Not run on a phone |
+| An app for iPhone | **partly done** | The project is there but was never compiled; that needs a Mac with Xcode. Until then: Add to Home Screen from a web address (`BUILD.md` step 6) |
