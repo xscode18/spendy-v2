@@ -315,14 +315,14 @@ export async function mount(root, opts = {}) {
   function callIt() { if (real() === 'win' || real() === 'lobby' || !S.players.some((p) => p.done)) return; halt(); const p = cur(); if (S.pending && p.pos === WIN && !p.done) p.done = 1 + latest().done; /* that throw was already on its way to Win */ world.hideCard(); world.setLobby(false); S.players.forEach((p) => seat(world, p.id, p.pos)); return ending(); }
   // Over for everyone: the winner on the letters, then the places from last to first, then the night in numbers.
   async function ending(late) {
-    phase = 'win'; redraw = null; S.ask = false; ui.clearDock(); world.mark(-1); world.target(-1); world.tag(null); world.progress(S.players); const g = game, n = S.players.length, order = ranking(), winner = order[0]; save(); playMusic('win');
+    phase = 'win'; redraw = null; S.ask = false; const g = game, n = S.players.length, order = ranking(), winner = order[0]; /* the question turns into the results on the same panel */ if (staged !== winner || !root.querySelector('.s-dock:not(.s-leaving)>.s-ask')) ui.clearDock(); world.mark(-1); world.target(-1); world.tag(null); world.progress(S.players); save(); playMusic('win');
     const most = Math.max(...S.players.map((p) => p.rolls)), rounds = most === S.round - 1 ? most : S.round, night = rundown(S.players, S.mode, rounds); // a round that was only opened is not counted
     over = { winner, awards: night.best, last: S.won, count: n, rounds, order, rundown: night, shown: false, card: null };
     // The first one home gets the stage. If somebody else is standing there, or came in last just now, that one is cheered and makes room.
     if (staged !== winner) { if (late && late !== winner) { world.burst('party', late.id); await clock.wait(0.7); if (g !== game) return; } await home(); if (g !== game) return; staged = winner; await world.celebrate(winner.id); await clock.wait(0.7); if (g !== game) return; } // the camera has pulled back to the whole name before the panel comes up
     clock.rate = 1; over.shown = true; world.tag(winner.id, true); finish(); badges.earn('first'); if (S.mode === 'dry') badges.earn('dry'); if (S.rose) badges.earn('comeback');
   }
-  function finish() { const here = new Set(S.players); ui.finish(over.winner, over.order.filter((p) => p === over.winner || here.has(p)), { awards: over.awards, rundown: over.rundown, mode: S.mode, canReplay: canReplay(), onPage: (k) => world.tag(k === 'places' ? over?.winner.id : null, true) }); }
+  function finish() { const here = new Set(S.players); ui.finish(over.winner, over.order.filter((p) => p === over.winner || here.has(p)), { awards: over.awards, rundown: over.rundown, mode: S.mode, canReplay: canReplay(), onPage: (k) => world.tag(k === 'places' ? over?.winner.id : null, true), onFirst: () => { if (phase === 'win' && over) world.burst('first', over.winner.id); } }); }
   const canReplay = () => !!over?.last && over.last.id === over.winner.id && S.players.includes(over.winner);
   // Made when someone presses Share, so the party on screen never stops for a picture nobody asked for. It takes well
   // under the five seconds a browser allows between a tap and the share sheet.

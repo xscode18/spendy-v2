@@ -37,8 +37,8 @@ export function createUI(root, on) {
   let keys = false; const aided = (v) => root.classList.toggle('s-keys', v); // the focus ring shows while someone gets about with keys, not while they type a name
   root.addEventListener('keydown', (e) => { keys = true; if (e.key === 'Tab' || !e.target.matches?.('input[type=text]')) aided(true); }, true); root.addEventListener('pointerdown', () => { keys = false; aided(false); }, true);
   function setDock(kind, ...k) {
-    ctx.gliding = false; const old = [...dock.children]; dock.replaceChildren(...k); dock.dataset.kind = root.dataset.dock = kind || ''; dock.classList.remove('in'); void dock.offsetWidth; dock.classList.add('in');
-    if (old.length && dock.animate && !still()) {
+    ctx.gliding = false; const old = [...dock.children]; dock.replaceChildren(...k); dock.dataset.kind = root.dataset.dock = kind || ''; dock.classList.remove('in'); void dock.offsetWidth; if (!ctx.solid) dock.classList.add('in');
+    if (old.length && dock.animate && !still() && !ctx.solid) { // `solid`: one panel turns into the next by itself
       for (const o of old) { o.inert = true; o.querySelectorAll('[id]').forEach((x) => { if (!x.closest('svg')) x.removeAttribute('id'); }); /* a drawing needs its own */ } leaving.dataset.kind = dock.dataset.was || ''; leaving.replaceChildren(...old);
       const a = leaving.animate([{ transform: 'none', opacity: 1 }, { transform: 'translateY(46px)', opacity: 0 }], { duration: kind === 'win' && dock.dataset.was === 'win' ? 110 : 170, easing: 'cubic-bezier(.5,0,.9,.5)', fill: 'forwards' }); a.onfinish = () => { if (leaving.contains(old[0])) leaving.replaceChildren(); a.cancel(); };
     }

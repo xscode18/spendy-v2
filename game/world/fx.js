@@ -267,10 +267,10 @@ export function createFx(scene, { quality }) {
   let still = 1; // no fireflies while someone is celebrating: out of focus they look like dirt on the lens
   function stepMotes(dt, night) { still += ((show > 0 ? 0 : 1) - still) * (1 - Math.exp(-dt * 5)); if (!MO) return; mote.o.visible = kind !== 'none'; if (kind === 'none') return; const { position: P, color: C, size: S } = mote.a; for (let i = 0; i < MO; i++) { const m = ms[i]; m.a += dt * m.b; m.p.x += Math.sin(m.a) * dt * 0.22 + dt * 0.06; m.p.y += Math.cos(m.a * 0.7) * dt * 0.16; m.p.z += Math.cos(m.a * 0.9) * dt * 0.16; if (m.p.x > 9) m.p.x = -9; if (m.home) m.p.set(m.home.x + Math.sin(m.a * 0.8) * 0.45, m.home.y + Math.sin(m.a * 1.1 + 1) * 0.4, m.home.z + Math.cos(m.a * 0.6) * 0.5); m.p.toArray(P, i * 3); const fly = m.fly && kind === 'pollen', f = fly ? night * still * Math.max(0, Math.sin(m.a * 1.6)) ** 3 * 9 : (1 - night) * (0.16 + 0.12 * Math.sin(m.a * 2)), c = fly ? ember : gold; C[i * 3] = c.r * f; C[i * 3 + 1] = c.g * f; C[i * 3 + 2] = c.b * f; S[i] = fly ? 0.1 : 0.085; } for (const n in mote.g.attributes) mote.g.attributes[n].needsUpdate = true; }
 
-  let show = 0, kind = 'pollen', next = 0, skyX = 0, deep = -47;
+  let show = 0, kind = 'pollen', next = 0, rush = 0, skyX = 0, deep = -47;
   const all = [spark.o, billow.o, beads.o, wetG.o, rope, beam, conf.m];
   const api = {
-    emit, ball, puff, smoke, dustRing, splash, splat, bead, conf1, ribbon, feed, stream, lash, firework, trail, spot, flicker, rest, setBulbs, steps, pong, spawn, get bulbs() { return bulbs; }, points: [halo, mote], calm(v) { calm = v; },
+    salute(n) { rush = n; next = 0; }, emit, ball, puff, smoke, dustRing, splash, splat, bead, conf1, ribbon, feed, stream, lash, firework, trail, spot, flicker, rest, setBulbs, steps, pong, spawn, get bulbs() { return bulbs; }, points: [halo, mote], calm(v) { calm = v; },
     party(s) { party = Math.max(party, s); }, partyOff() { party = 0; }, dim(k) { dark = k; }, tense(k) { tense = calm ? 0 : k; }, show(v) { show = v; next = 0; }, behind(x) { skyX = x; }, skyline(l = [6, -30], z = -47) { line = l; deep = z; }, drinkColor(c) { drinkC.set(c); }, get drink() { return drinkC; }, water: WATER,
     scale(k) { for (const p of [halo, mote]) p.m.uniforms.k.value = k; rm.uniforms.uPx.value = k; }, clearPong() { pong.items.forEach((b) => { if (!b.keep) b.on = false; }); pong.live = true; }, motes(k) { kind = k; },
     // Shows everything once so its shaders are compiled before the game starts.
@@ -281,7 +281,7 @@ export function createFx(scene, { quality }) {
       dusk = sky.night ?? 1;
       if (sky.sun) { L.uSun.value.copy(sky.dir); L.uSunC.value.copy(sky.sun.color).multiplyScalar(sky.sun.intensity / Math.PI); L.uSky.value.copy(sky.hemi.color).multiplyScalar(sky.hemi.intensity * 0.32 + 0.24); L.uGnd.value.copy(sky.hemi.groundColor).multiplyScalar(sky.hemi.intensity * 0.32 + 0.1); for (let i = 0; i < 3; i++) tmp.copy(U.uBulb.value[i]).multiplyScalar(0.035), L.uSky.value.add(tmp), L.uGnd.value.add(tmp); }
       stepBulb(dt, time, sky.bulbK); U.uFlash.value.add(pulse).multiplyScalar(Math.exp(-dt * 3.4)); pulse.setRGB(0, 0, 0);
-      if (show > 0) { next -= dt; if (next < 0 && !calm) { next = rand(0.35, 0.8); const k = (17 - deep) / 64, z = deep + rand(-5, 5) * k;
+      if (show > 0) { next -= dt; if (next < 0 && !calm) { next = rush-- > 0 ? 0.13 : rand(0.35, 0.8); const k = (17 - deep) / 64, z = deep + rand(-5, 5) * k;
         // No shell climbs straight up behind a cup on the name: its trail stood on the rim like a lit candle.
         for (let i = 0; i < 6; i++) { dp.set(skyX - (z + 9) * 0.255 + rand(-9, 9) * k, 4.8 + rand(8, 14) * k, z); const at = (x, zz) => (x - eye.x) / Math.max(1, eye.z - zz); if (!eye || ![-1.2, 1.28, 2.5].some((x) => Math.abs(at(dp.x, dp.z) - at(x, SHELF_Z)) < 0.026)) break; } firework(dp, k); } if (Math.random() < dt * (calm ? 9 : 26) * Q.fx) conf1(dp.set(rand(-5, 5), 12, rand(-13, -5)), dv.set(rand(-1, 1), -1, rand(-0.5, 1.5))); }
       stepShells(dt); stepLamp(dt, time); stepSparks(dt, time); stepSmoke(dt); stepBeads(dt, time); stepWet(dt); stepLashes(dt); stepRopes(dt); stepMotes(dt, sky.night); stepConf(dt, time); stepPong(dt);

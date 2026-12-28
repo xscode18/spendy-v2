@@ -25,7 +25,7 @@ describe('win panel', () => {
   it('gives up as much as the name behind it needs, and no more', async () => { expect(await win(667, [517, 440, 390])).toEqual(['s-snug']); });
   it('gives up more on the smallest phones', async () => { expect(await win(568, [517, 390, 350, 340])).toEqual(['s-snug', 's-tight']); });
   it('shortens names only when nothing else helps', async () => { expect(await win(568, [640, 540, 436, 390])).toEqual(['s-snug', 's-tight', 's-least']); });
-  it('says who rolls first in the list too, because the line about it can be gone', async () => { await win(568, [517, 432, 385]); expect([...d.$$('.s-rest li')].map((x) => /rolls first/.test(x.textContent))).toEqual([false, true]); });
+  it('says who rolls first in the list too, because the line about it can be gone', async () => { await win(568, [517, 432, 385]); expect([...d.$$('.s-rest li')].map((x) => /rolls first/i.test(x.textContent))).toEqual([false, true]); });
 });
 
 describe('row of names in the lobby', () => {

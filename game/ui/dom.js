@@ -34,8 +34,8 @@ export function skins() {
 /* ----- colour ----- */
 const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) || 0);
 export const mix = (hex, k) => `rgb(${rgb(hex).map((v) => Math.round(k < 0 ? v * (1 + k) : v + (255 - v) * k)).join(' ')})`;
-// A player's colour as a thin bar on dark ground: navy, maroon and the like are lifted until they show, the rest stays as it is.
-export const lit = (hex) => { const [r, g, b] = rgb(hex).map((v) => (v / 255) ** 2.2), y = 0.21 * r + 0.72 * g + 0.07 * b; return y < 0.13 ? mix(hex, Math.min(0.5, (0.13 - y) * 3.4 + 0.08)) : hex; };
+// A player's colour as a thin bar on dark ground: navy, maroon and the like get brighter in their own colour until they show, the rest stays as it is.
+export const lit = (hex) => { const [r, g, b] = rgb(hex).map((v) => (v / 255) ** 2.2), y = 0.21 * r + 0.72 * g + 0.07 * b; if (y >= 0.13) return hex; const c = rgb(hex), top = Math.max(...c, 1), k = Math.max(1, Math.min(2.6, 215 / top)); return `rgb(${c.map((v) => Math.round(Math.min(255, v * k + (255 - v * k) * 0.16))).join(' ')})`; };
 // Shrinks a line of text until it fits, then lets it wrap.
 export function fit(el, max, min) { let s = max; el.style.fontSize = `${s}px`; el.style.whiteSpace = 'nowrap'; while (el.scrollWidth > el.clientWidth + 1 && s > min) { s -= 1; el.style.fontSize = `${s}px`; } if (el.scrollWidth > el.clientWidth + 1) el.style.whiteSpace = 'normal'; }
 // A quick second tap in the same place is a double tap, so it belongs to the button that was pressed first.

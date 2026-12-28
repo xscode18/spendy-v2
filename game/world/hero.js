@@ -10,7 +10,7 @@ import { scan, tex } from './assets.js';
 import { GLYPHS, glyphShapes } from './glyphs.js';
 import { sfx, buzz } from '../audio.js';
 // The cup that fell over lies beside the stairs in its own spill, clear of the letters in every shot.
-const PERCH = [[1, 0.26, 1.366], [3, -0.12, 1.366], [2, 0.36, 1.366], [2, -0.36, 1.366], [0, 0.34, 1.385], [0, -0.34, 1.385]]; // letter, how far from its middle, how high its top is
+const PERCH = [[1, 0.26, 1.366], [3, -0.12, 1.366], [2, 0.36, 1.366], [2, -0.36, 1.366], [0, 0.05, 1.4]]; // letter, how far from its middle, how high its top is
 const TIPPED = [4.05, 0.43, -0.75];
 export function createHero(scene, clock, fx) {
   const add = (g, m, cast = true, bake = false, p = scene) => { const o = new THREE.Mesh(g, m); o.castShadow = cast; o.receiveShadow = true; o.userData.bake = bake; p.add(o); return o; };

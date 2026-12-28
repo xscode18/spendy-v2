@@ -46,7 +46,7 @@ export function holdPacking(v) { calm = v; if (!v) next(); }
 function finish(j, mips) { open.delete(j); j.done(mips); }
 function next() {
   for (;;) { const w = crew.find((q) => q.jobs < 1) || crew.find((q) => q.jobs < 2); if (!w || !queue.length) return; const k = queue.findIndex((q) => q.need); if (k < 0 && calm) return; const j = queue.splice(Math.max(0, k), 1)[0], id = ++ids; w.jobs++; sent.set(id, j);
-    Promise.resolve().then(j.make).then((m) => { if (!m) { sent.delete(id); w.jobs--; finish(j, null); next(); return; } const { give = [], ...job } = m; w.postMessage({ max: 4096, flip: true, ...job, id }, give); }).catch((e) => { console.warn(e); if (sent.delete(id)) { w.jobs--; finish(j, null); next(); } }); }
+    Promise.resolve().then(j.make).then((m) => { if (!m) { sent.delete(id); w.jobs--; finish(j, null); next(); return; } const { give = [], ...job } = m; w.postMessage({ max: 4096, flip: true, ...job, id }, give); }).catch((e) => { warn(e); if (sent.delete(id)) { w.jobs--; finish(j, null); next(); } }); }
 }
 function ask(need, make) { return new Promise((done) => { if (!on) { done(null); return; } const j = { need, make, done: null, end: null }; j.end = new Promise((r) => { j.done = (m) => { done(m); r(); }; }); open.add(j); queue.push(j); next(); }); }
 // Resolves when nothing is being packed, or with `need` when nothing is that a surface cannot be drawn without.
@@ -60,7 +60,9 @@ function letGo(s) {
   s.hold = 0; if (!s.dataReady) return; const empty = () => { for (const m of s.mips) m.data = null; s.dataReady = false; }; if (s.again) { empty(); return; } if (!canZip || !on) return;
   const n = sizes(s.mips); ask(false, () => ({ zip: s.mips.map((m) => m.data) })).then((b) => { if (!(b instanceof Blob) || !s.dataReady) return; s.again = async () => { const a = await new Response(b.stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer(); let o = 0; return n.map((l) => ({ data: new Uint8Array(a, (o += l) - l, l) })); }; empty(); });
 }
-function heal(s) { return (s.healing ||= s.again().then((mips) => { if (mips) { s.mips.forEach((m, i) => { m.data = mips[i].data; }); s.dataReady = true; } }).catch((e) => console.warn(e)).finally(() => { s.healing = null; })); }
+// A phone may take the graphics away at any moment; everything is made again when they are back, so that is no fault.
+const warn = (e) => { if (!e?.lost) console.warn(e); };
+function heal(s) { return (s.healing ||= s.again().then((mips) => { if (mips) { s.mips.forEach((m, i) => { m.data = mips[i].data; }); s.dataReady = true; } }).catch(warn).finally(() => { s.healing = null; })); }
 // three calls this after every upload. Without blocks it has only made room, so they are fetched and sent after it.
 function uploaded(t) { const s = t.source; if (!s.mips) return; if (s.dataReady) s.hold ||= setTimeout(letGo, HOLD, s); else heal(s).then(() => { if (s.dataReady) t.needsUpdate = true; }); }
 // Gets every picture in `list` ready to be uploaded again.
@@ -77,8 +79,8 @@ async function pixels(img, w, h) {
   const tx = gl.createTexture(), fb = gl.createFramebuffer(), old = gl.getParameter(gl.FRAMEBUFFER_BINDING), was = gl.getParameter(gl.TEXTURE_BINDING_2D), flip = gl.getParameter(gl.UNPACK_FLIP_Y_WEBGL), pre = gl.getParameter(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL), px = new Uint8Array(w * h * 4);
   gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.bindTexture(gl.TEXTURE_2D, tx); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, img); gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tx, 0); const pb = gl.createBuffer(); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, pb); gl.bufferData(gl.PIXEL_PACK_BUFFER, px.byteLength, gl.STREAM_READ); gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, 0); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
   gl.bindFramebuffer(gl.FRAMEBUFFER, old); gl.bindTexture(gl.TEXTURE_2D, was); gl.deleteTexture(tx); gl.deleteFramebuffer(fb); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, flip); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, pre);
-  const mark = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush(); for (const t = performance.now(); mark && gl.getSyncParameter(mark, gl.SYNC_STATUS) !== gl.SIGNALED && performance.now() - t < 8000 && !lost;) await new Promise((r) => setTimeout(r, 12));
-  cv.removeEventListener('webglcontextlost', off); /* the mark and the picture went with them, even if the graphics are back by now */ if (lost || gl.isContextLost()) throw new Error('the graphics were taken away'); gl.deleteSync(mark); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, pb); gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, px); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null); gl.deleteBuffer(pb); return px;
+  const mark = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush(); for (const t = performance.now(); mark && !lost && !gl.isContextLost() && gl.getSyncParameter(mark, gl.SYNC_STATUS) !== gl.SIGNALED && performance.now() - t < 8000;) await new Promise((r) => setTimeout(r, 12));
+  cv.removeEventListener('webglcontextlost', off); /* the mark and the picture went with them, even if the graphics are back by now */ if (lost || gl.isContextLost()) throw Object.assign(new Error('the graphics were taken away'), { lost: true }); gl.deleteSync(mark); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, pb); gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, px); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null); gl.deleteBuffer(pb); return px;
 }
 const kindOf = (name) => (/_n$/.test(name) ? 'n' : 'c');
 // A scan straight from its file. Resolves to false if it has to be loaded the ordinary way.
@@ -89,7 +91,7 @@ export async function packFile(url, name, list, max) {
     if (clear) { const img = await createImageBitmap(blob, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }), px = await pixels(img, img.width, img.height), w = img.width, h = img.height; img.close(); mips = await ask(true, () => ({ kind: kindOf(name), max, raw: px.buffer, w, h, give: [px.buffer] })); }
     else mips = await ask(true, () => ({ kind: kindOf(name), max, blob }));
     if (!mips) return false; fill(list(), mips, make); return true;
-  } catch (e) { console.warn(e); return false; }
+  } catch (e) { warn(e); return false; }
 }
 // A height canvas becomes a finished normal map without holding up the game. Until it arrives the surface is flat.
 // `plain` returns two exact channels instead of packed blocks.

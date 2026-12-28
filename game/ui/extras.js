@@ -6,7 +6,7 @@ import { I } from './icons.js';
 import { cup } from './draw.js';
 
 export function createExtras(ctx) {
-  const { on, btn, dot, root, setDock, say, toast } = ctx; let awarded = null; // what is on the panel now
+  const GLIDE = { duration: 360, easing: 'cubic-bezier(.3,.7,.25,1)' }, { on, btn, dot, root, setDock, say, toast } = ctx; let awarded = null; // what is on the panel now
 
   /* ----- the end ----- */
   let wonAt = -1e9, won = []; // badges earned by this game: they hang with the awards
@@ -24,54 +24,65 @@ export function createExtras(ctx) {
   }
 
   // Two pages. First the places, filled in from last to first; then the night in numbers.
-  function finish(w, order, { awards = [], rundown = null, canReplay = false, again = false, onPage } = {}) {
+  function finish(w, order, { awards = [], rundown = null, canReplay = false, again = false, onPage, onFirst } = {}) {
+    const question = again ? null : asked(); // still up: it turns into the places
     const page = again ? awarded?.panel?.dataset.page : 'places'; if (!again) won = []; awarded?.stop?.();
     const last = order[order.length - 1], bar = (p) => ({ style: { '--k': part(p).toFixed(3), '--c': lit(p.color) } }), block = (p, i) => p && h('li', { class: `p${i + 1}` }, h('span', { class: 's-stand', html: cup(p.color, p.style, p.tag || '?') }), h('div', { class: 's-block' }, h('b', {}, String(i + 1)), h('span', { class: 's-name' }, p.name), h('small', {}, score(p))));
     const tool = (label, icon, fn, full) => h('button', { type: 'button', class: 's-btn cream tool', 'aria-label': full, onclick: async (e) => { const b = e.currentTarget; sfx.tap(); b.disabled = true; try { await fn(); } catch (x) { if (x?.name !== 'AbortError') toast('That didn’t work. Try again.'); } b.disabled = false; } }, h('span', { html: I[icon] }), label);
     const rest = order.slice(3), title = h('h1', {}, `${w.name} sent it`), podium = h('ol', { class: `s-podium${order.length < 3 ? ' two' : ''}`, 'aria-label': 'Final places' }, [0, 1, 2].map((i) => block(order[i], i)));
     // Places below the podium get full-width rows of their own, each with a track that shows how far they came.
-    const places = rest.length > 0 && h('ol', { class: `s-rest${rest.length > 3 ? ' long' : ''}`, start: 4, 'aria-label': 'Other places', ...(rest.length > 3 ? { tabindex: 0 } : {}) }, rest.map((p, i) => h('li', bar(p), h('b', {}, String(i + 4)), dot(p), h('span', { class: 's-name' }, p.name), p === last && rest.length < 4 && h('em', {}, 'rolls first'), h('small', {}, score(p)))));
+    const places = rest.length > 0 && h('ol', { class: `s-rest${rest.length > 3 ? ' long' : ''}`, start: 4, 'aria-label': 'Other places', ...(rest.length > 3 ? { tabindex: 0 } : {}) }, rest.map((p, i) => h('li', bar(p), h('b', {}, String(i + 4)), dot(p), h('span', { class: 's-name' }, p.name), p === last && rest.length < 4 && h('em', {}, 'Rolls first'), h('small', {}, score(p)))));
+    const list = rest.length > 3 ? h('div', { class: 's-scroll' }, places, moreTag()) : places, markRest = rest.length > 3 ? ends(places) : () => {};
     const told = rest.length > 0 && rest.length < 4, share = on.share && tool('Share', 'share', () => on.share());
 
     const R = rundown || { totals: [], sips: [], facts: awards }, most = Math.max(1, ...R.sips.map((x) => x.value)), plates = h('ul', { class: 's-facts', 'aria-label': 'Awards' }, R.facts.map((a) => plate(a.title, (a.told || a.note || '').replace(/(\d) /g, '$1\u00a0'), a.player)), won.map(badgePlate));
     const totals = h('ul', { class: 's-totals', 'aria-label': 'The whole table' }, R.totals.map(([k, v]) => h('li', {}, h('b', { 'data-n': v }, String(v)), h('small', {}, v === 1 ? k.replace(/s$/, '') : k))));
     const sips = h('ol', { class: 's-sips', 'aria-label': 'Most sips' }, R.sips.map((x) => h('li', { style: { '--k': (x.value / most).toFixed(3), '--c': lit(x.player.color) } }, dot(x.player), h('span', { class: 's-name' }, x.player.name), x.title && h('em', {}, x.title), h('b', { 'data-n': x.value }, String(x.value)), h('i', { class: 's-fill', 'aria-hidden': 'true' }))));
-    const more = h('h3', { hidden: !(R.facts.length + won.length) }, 'And the rest of it'), tell = h('div', { class: 's-tell', tabindex: 0, 'aria-label': 'The rundown' }, totals, h('h3', {}, 'Who had the most sips'), sips, more, plates), told2 = h('div', { class: 's-scroll' }, tell, h('b', { class: 's-more', 'aria-hidden': 'true' }, 'More'));
+    const more = h('h3', { hidden: !(R.facts.length + won.length) }, 'And the rest of it'), tell = h('div', { class: 's-tell', tabindex: 0, 'aria-label': 'The rundown' }, totals, h('h3', {}, 'Who had the most sips'), sips, more, plates), told2 = h('div', { class: 's-scroll' }, tell, moreTag());
     const pages = {
-      places: [podium, places, !told && h('p', { class: 's-note' }, `${last.name} finished last, so they roll first.`), btn('See the rundown', () => turn('rundown'), 'red big'), h('div', { class: 's-tools' }, tool('Rematch', 'die', () => on.rematch()), share, canReplay && on.replay && tool('Replay', 'replay', () => on.replay()))],
+      places: [podium, list, !told && h('p', { class: 's-note' }, `${last.name} finished last, so they roll first.`), btn('See the rundown', () => turn('rundown'), 'red big'), h('div', { class: 's-tools' }, tool('Rematch', 'die', () => on.rematch()), share, canReplay && on.replay && tool('Replay', 'replay', () => on.replay()))],
       rundown: [told2, btn('Rematch', () => on.rematch(), 'red big'), h('div', { class: 's-tools' }, tool('Places', 'crown', () => turn('places'), 'Back to the places'), on.share && tool('Share', 'share', () => on.share()), tool('Players', 'people', () => on.lobby(), 'Change players'))],
     };
     const panel = h('div', { class: 's-panel s-win' }, title); let seen = false;
     const turn = (k, first) => {
-      const was = first ? 0 : panel.offsetHeight; if (!first) awarded.stop(); panel.dataset.page = k; panel.replaceChildren(title, ...pages[k].filter(Boolean)); title.textContent = k === 'places' ? `${w.name} sent it` : 'The rundown'; awarded.tell = k === 'rundown' ? tell : null;
-      if (first) setDock('win', panel); if (k === 'rundown') tell.scrollTop = 0; room(); mark(); onPage?.(k); if (!first) { grow(panel, was); const top = R.sips[0]; say(k === 'places' ? title.textContent : `The rundown.${top?.value ? ` Most sips: ${top.player.name}, ${top.value}.` : ''}`); panel.querySelector('.s-btn.big')?.focus({ preventScroll: true }); }
+      const from = first ? question : panel, was = from ? from.offsetHeight : 0, old = from && remains(from); if (!first) awarded.stop(); panel.dataset.page = k; panel.replaceChildren(title, ...pages[k].filter(Boolean)); title.textContent = k === 'places' ? `${w.name} sent it` : 'The rundown'; awarded.tell = k === 'rundown' ? tell : null;
+      if (first) { ctx.solid = !!old; setDock('win', panel); ctx.solid = false; } if (k === 'rundown') tell.scrollTop = 0; room(); mark(); markRest(); onPage?.(k); if (old) grow(panel, was, old); if (!first) { const top = R.sips[0]; say(k === 'places' ? title.textContent : `The rundown.${top?.value ? ` Most sips: ${top.player.name}, ${top.value}.` : ''}`); panel.querySelector('.s-btn.big')?.focus({ preventScroll: true }); }
       if (k === 'rundown') { if (!seen && !again) tally(panel); seen = true; }
     };
-    awarded = { title, panel, plates, more, big: 32, stop() {} }; const mark = ends(tell); turn(page || 'places', true); if (!again) board(panel, podium, places);
+    awarded = { title, panel, plates, more, big: 32, stop() {} }; const mark = ends(tell); turn(page || 'places', true); if (!again) board(panel, podium, places, onFirst);
     wonAt = performance.now(); say(`${w.name} wins. ${order.slice(1, 3).map((p, i) => `${p.name} is ${i ? 'third' : 'second'}.`).join(' ')}`);
   }
-  // Turning the page: the frame slides to its new height and what is on it comes up line by line. The picture is told the final height
-  // at once, so the camera is there first.
-  function grow(panel, was) {
+  const moreTag = () => h('b', { class: 's-more', 'aria-hidden': 'true' }, 'More'), asked = () => { const p = awarded?.title.parentNode; return p?.isConnected && p.classList.contains('s-ask') ? p : null; };
+  // What was on a panel, to fade out on the next one. The buttons are not part of it: the new ones stand in their place at once.
+  function remains(panel) {
+    if (ctx.still() || !panel.animate) return null; const old = h('div', { class: `s-old ${panel.className}`, 'aria-hidden': 'true' }), y = panel.scrollTop; old.inert = true;
+    for (const e of panel.children) { if (/^H1$/.test(e.tagName) || /s-btn|s-tools/.test(e.className)) continue; const c = e.cloneNode(true); c.style.cssText += `;position:absolute;left:${e.offsetLeft}px;top:${e.offsetTop - y}px;width:${e.offsetWidth}px;height:${e.offsetHeight}px;margin:0`; old.append(c); const a = [e, ...e.querySelectorAll('.s-tell,.s-rest')], b = [c, ...c.querySelectorAll('.s-tell,.s-rest')]; old.at = [...(old.at || []), ...a.map((q, i) => [b[i], q.scrollTop])]; } return old;
+  }
+  // Turning the page: one solid frame slides to its new height. What was on it fades, what is new comes up line by line, and the buttons stay at
+  // the bottom edge, under the thumb. The picture is told the final height at once, so the camera goes along with the frame.
+  function grow(panel, was, old) {
     const now = panel.offsetHeight; if (ctx.still() || !panel.animate || !was || !now) return; ctx.gliding = true; panel.classList.add('gliding');
-    const end = () => { panel.classList.remove('gliding'); ctx.gliding = false; ctx.report?.(); }, a = panel.animate([{ height: `${was}px` }, { height: `${now}px` }], { duration: 360, easing: 'cubic-bezier(.3,.9,.35,1)' }); a.onfinish = a.oncancel = end;
-    [...panel.children].slice(1).forEach((e, i) => e.animate([{ opacity: 0, transform: 'translateY(18px)' }, { opacity: 1, transform: 'none' }], { duration: 260, delay: i * 40, easing: 'cubic-bezier(.2,.8,.3,1)', fill: 'backwards' }));
+    const end = () => { panel.classList.remove('gliding'); ctx.gliding = false; ctx.report?.(); }, a = panel.animate([{ height: `${was}px` }, { height: `${now}px` }], GLIDE); a.onfinish = a.oncancel = end; const lines = [...panel.children].slice(1), foot = (e) => /s-btn|s-tools/.test(e.className);
+    panel.append(old); for (const [e, y] of old.at || []) e.scrollTop = y; const o = old.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 130, easing: 'ease-in', fill: 'forwards' }); o.onfinish = o.oncancel = () => old.remove();
+    for (const e of lines.filter(foot)) e.animate([{ transform: `translateY(${was - now}px)` }, { transform: 'none' }], GLIDE);
+    lines.filter((e) => !foot(e)).forEach((e, i) => e.animate([{ opacity: 0, transform: 'translateY(18px)' }, { opacity: 1, transform: 'none' }], { duration: 260, delay: 50 + i * 45, easing: 'cubic-bezier(.2,.8,.3,1)', fill: 'backwards' }));
   }
   // The board fills up from the bottom: last place first, one row after the other, then third, second, a held breath, and the winner.
   // A tap anywhere on the panel, or turning the page, shows everything at once.
-  async function board(panel, podium, places) {
+  async function board(panel, podium, places, onFirst) {
     if (ctx.still()) return; const rows = places ? [...places.children].reverse() : [], top = [3, 2, 1].map((i) => podium.querySelector(`.p${i}`)).filter(Boolean), all = [...rows, ...top]; let on = true;
-    const stop = () => { if (!on) return; on = false; panel.classList.remove('filling'); for (const e of all) e.classList.remove('wait', 'in'); if (places) places.scrollTo ? places.scrollTo({ top: 0, behavior: 'smooth' }) : (places.scrollTop = 0); }; awarded.stop = stop; panel.addEventListener('pointerdown', stop, { once: true });
-    panel.classList.add('filling'); for (const e of all) e.classList.add('wait'); if (places) places.scrollTop = places.scrollHeight; await later(650);
+    const stop = () => { if (!on) return; on = false; panel.classList.remove('filling'); podium.classList.remove('hush', 'hit'); for (const e of all) e.classList.remove('wait', 'in'); if (places) places.scrollTo ? places.scrollTo({ top: 0, behavior: 'smooth' }) : (places.scrollTop = 0); }; awarded.stop = stop; panel.addEventListener('pointerdown', stop, { once: true });
+    panel.classList.add('filling'); for (const e of all) e.classList.add('wait'); if (places) places.scrollTop = places.scrollHeight; await later(450);
     for (const [i, e] of rows.entries()) { if (!on || !panel.isConnected) return; e.classList.remove('wait'); e.classList.add('in'); if (places.scrollHeight > places.clientHeight) { const top = Math.max(0, e.offsetTop - places.offsetTop - (places.clientHeight - e.offsetHeight) / 2); if (places.scrollTo) places.scrollTo({ top, behavior: 'smooth' }); else places.scrollTop = top; } sfx.add(i); await later(Math.max(130, Math.min(300, 2200 / rows.length))); }
-    for (const e of top) { const first = e === top.at(-1); if (first) { sfx.tick(true); await later(360); if (on && panel.isConnected) sfx.tick(true); await later(360); } if (!on || !panel.isConnected) return; e.classList.remove('wait'); e.classList.add('in'); if (first) { sfx.cheers?.(); buzz('result'); } else sfx.land(); await later(first ? 1080 : 430); }
+    for (const e of top) { const first = e === top.at(-1); if (first) { podium.classList.add('hush'); sfx.tick(true); await later(340); if (on && panel.isConnected) sfx.tick(true); await later(340); podium.classList.remove('hush'); } if (!on || !panel.isConnected) return; e.classList.remove('wait'); e.classList.add('in'); if (first) { onFirst?.(); await later(500); if (!on || !panel.isConnected) return; podium.classList.add('hit'); sfx.land(); sfx.cheers?.(); buzz('result'); await later(700); } else { await later(260); if (on && panel.isConnected) { sfx.land(); buzz('tap'); } await later(260); } }
     stop();
   }
-  // The numbers on the second page run up to their value while the bars fill.
+  // The numbers on the second page run up to their value and the bars with them, the last row first. The one with the most gets there last,
+  // and only then the title goes on.
   async function tally(panel) {
-    if (ctx.still() || typeof requestAnimationFrame !== 'function') return; const all = [...panel.querySelectorAll('[data-n]')].map((e) => [e, +e.dataset.n]), t0 = performance.now() + 240, D = 1100; let on = true, tick = 0; panel.classList.add('counting');
-    const stop = () => { if (!on) return; on = false; for (const [e, n] of all) e.textContent = String(n); panel.classList.remove('counting'); }; awarded.stop = stop; panel.addEventListener('pointerdown', stop, { once: true });
-    const step = () => { if (!on) return; const k = Math.min(1, Math.max(0, (performance.now() - t0) / D)), e = 1 - (1 - k) ** 3; if (k === 1 || !panel.isConnected) { stop(); return; } for (const [b, n] of all) b.textContent = String(Math.round(n * e)); if (k * 9 > tick) { tick++; sfx.tick(false); } requestAnimationFrame(step); }; step();
+    if (ctx.still() || typeof requestAnimationFrame !== 'function') return; const lis = [...panel.querySelectorAll('.s-sips li')], gap = Math.min(80, 480 / Math.max(1, lis.length)), last = gap * Math.max(0, lis.length - 1), D = 780, t0 = performance.now() + 200, all = [...panel.querySelectorAll('[data-n]')].map((e) => { const li = e.closest('.s-sips li'); return [e, +e.dataset.n, li ? (lis.length - 1 - lis.indexOf(li)) * gap : 0, li ? D : D + last, li?.querySelector('.s-fill'), li ? parseFloat(li.style.getPropertyValue('--k')) || 0 : 0]; }); let on = true, tick = 0; panel.classList.add('counting');
+    const stop = () => { if (!on) return; on = false; for (const [e, n, , , bar] of all) { e.textContent = String(n); if (bar) bar.style.transform = ''; } panel.classList.remove('counting'); }; awarded.stop = stop; panel.addEventListener('pointerdown', stop, { once: true });
+    const step = () => { if (!on) return; const now = performance.now() - t0, k = Math.min(1, Math.max(0, now / (D + last))); if (k === 1 || !panel.isConnected) { const landed = on && panel.isConnected; stop(); if (landed && lis.length) { panel.classList.add('landed'); sfx.land(); buzz('tap'); later(700).then(() => panel.classList.remove('landed')); } return; } for (const [b, n, wait, d, bar, full] of all) { const q = Math.min(1, Math.max(0, (now - wait) / d)), e = 1 - (1 - q) ** 2; b.textContent = String(Math.round(n * e)); if (bar) bar.style.transform = `scaleX(${(full * e).toFixed(4)})`; } if (k * 9 > tick) { tick++; sfx.tick(false); } requestAnimationFrame(step); }; step();
   }
 
   // The name and the cups on it are half of this screen, so the panel leaves them at least this much. It gives up size in steps, and only

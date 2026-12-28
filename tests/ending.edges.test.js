@@ -30,7 +30,7 @@ describe('someone leaves', () => {
   for (const who of [null, 0, 1, 2, 3]) for (const party of [false, true]) it(`${who === null ? 'nobody' : `Player${who}`} ${party ? 'during the party' : 'at the question'}: the round and the water break stay`, async () => { expect(await next(who, party)).toEqual({ round: 5, water: true }); });
   it('does not ask about the first one again when the second one home leaves', async () => { await open(v4([34, 33, 5, 9], { turn: 1, done: [1, 0, 0, 0] })); await roll(1); await d.until(d.asked); expect(d.text('.s-ask')).toContain('Player1 takes 2nd'); await kick(1); await d.until(() => d.asked() || d.canRoll()); expect(d.asked()).toBe(false); });
   it('moves the places up when the first one leaves', async () => { await open(v4([33, 33, 5, 9])); await roll(1); await d.until(d.asked); await d.press(/^Keep going$/); await roll(1); await d.until(d.asked); await kick(0); await d.until(d.asked); expect(d.text('.s-ask h1')).toBe('Player1 sent it'); stop(); await d.until(d.over); expect(d.btn(/^Replay$/)).toBeUndefined(); expect(d.g.over.winner.name).toBe('Player1'); });
-  it('lets the one the panel names roll first in the rematch', async () => { await open(v4([33, 33, 5])); await roll(1); await d.until(d.asked); await d.press(/^Keep going$/); await roll(1); await d.until(d.over); await d.press(/^Menu$/); await d.press(/^Remove Player2 from/); await joinIn('Late'); await d.press(/^Close menu$/); const says = d.text('.s-win'); await d.press(/^Rematch$/); await d.until(d.canRoll); expect(says).toMatch(new RegExp(`${d.g.S.players[d.g.S.turn].name}(.*rolls? first)`)); });
+  it('lets the one the panel names roll first in the rematch', async () => { await open(v4([33, 33, 5])); await roll(1); await d.until(d.asked); await d.press(/^Keep going$/); await roll(1); await d.until(d.over); await d.press(/^Menu$/); await d.press(/^Remove Player2 from/); await joinIn('Late'); await d.press(/^Close menu$/); const says = d.text('.s-win'); await d.press(/^Rematch$/); await d.until(d.canRoll); expect(says).toMatch(new RegExp(`${d.g.S.players[d.g.S.turn].name}(.*rolls? first)`, 'i')); });
 });
 
 describe('what is counted', () => {
@@ -49,6 +49,11 @@ describe('the keyboard', () => {
     await d.press(/^See the rundown$/); expect(focus()).toBe('Rematch'); d.btn(/^Back to the places$/).focus(); await d.press(/^Back to the places$/); expect(d.w.document.activeElement.tagName).toBe('BUTTON');
   });
   it('gives one answer when both buttons are hit', async () => { await open(v4([33, 5, 9])); await roll(1); await d.until(d.asked); const [a, b] = d.$$('.s-ask button'); a.click(); b.click(); a.click(); await d.run(8); expect(d.over()).toBe(false); expect(d.canRoll()).toBe(true); });
+});
+
+describe('the places fill in', () => {
+  it('and the winner jumps when it is their turn, once', async () => { await open(v4([33, 5, 9])); await roll(1); await d.end(); const cheers = () => calls.filter((c) => c[0] === 'burst' && c[1] === 'first'); expect(cheers()).toHaveLength(0); await wait(3600); expect(cheers()).toEqual([['burst', 'first', 'p0']]); expect(d.$('.filling,.wait')).toBeNull(); });
+  it('but not after the table has gone on to the next game', async () => { await open(v4([33, 5, 9])); await roll(1); await d.end(); await d.press(/^Rematch$/); await wait(3000); expect(calls.filter((c) => c[0] === 'burst' && c[1] === 'first')).toHaveLength(0); });
 });
 
 describe('two windows', () => {

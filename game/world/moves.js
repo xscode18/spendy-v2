@@ -199,7 +199,7 @@ export function createCups(ctx) {
   // the letters to cheer. The second and the third stand a little taller than the rest. They go one after another, every other one higher, so nobody
   // passes through anybody. `now` puts them there without the jump.
   function crowd(id, now) {
-    const win = cups.get(id); if (!win?.stand) return; const list = [...cups.values()].filter((c) => c !== win).sort((a, b) => b.tile - a.tile || (a.out || 99) - (b.out || 99)).filter((c, i) => i < 2 || c.tile >= 25).slice(0, 6);
+    const win = cups.get(id); if (!win?.stand) return; const list = [...cups.values()].filter((c) => c !== win).sort((a, b) => b.tile - a.tile || (a.out || 99) - (b.out || 99)).filter((c, i) => i < 2 || c.tile >= 25).slice(0, 5);
     list.forEach((c, i) => { const up = () => { seats.leave(c); c.stand = ctx.perch(i); }; c.cheer = i === 0 ? 1.55 : i === 1 ? 1.35 : 1.08; if (now) { up(); home(c, c.root.position); c.lp.copy(c.root.position); c.root.scale.setScalar(c.cheer); c.mv = 1; return; } clock.wait(0.1 + i * 0.24).then(() => { if (cups.get(c.id) !== c || !c.cheer) return; up(); return travel(c, null, 0.5, i % 2 ? 1.6 : 2.6, { flip: calm ? 0 : 1, along: ease.io }).then(() => { if (!c.stand) return; c.sq = 0.1; c.sv = -7; fx.dustRing(c.root.position, 6, 0.9, 0.9); }); }); });
   }
   // For a picture that will be kept: everyone has both feet on the ground.
@@ -365,6 +365,10 @@ export function createShow(ctx, { crew, die, hero, state }) {
     else if (kind === 'safe') { sfx.safe(); if (c) { c.sv = 5; c.lvx -= 1.6; c.mood = -0.04; c.moodT = 0.5; } for (let i = 0; i < 14; i++) { const w = (i / 14) * 2 * PI; a.set(p.x + Math.cos(w) * 0.42, p.y - 0.5, p.z + sin(w) * 0.42); const s = fx.emit(a, b.set(0, rand(1.6, 3), 0), SAFE[i % 2], 0.42, rand(0.45, 0.75), -1, 1.6, 2); s.len = 0.09; } }
     else if (kind === 'camera') { sfx.camera(); if (!calm()) { a.set(p.x, p.y + 0.4, p.z + 0.4); fx.emit(a, b.set(0, 0, 0), FLASH, 6, 0.24, 0, 1, 2.2); U.uFlash.value.set(1.3, 1.3, 1.4); } if (c) { c.sv = 6; c.lvx -= 1; } }
     else if (kind === 'spark') { sfx.spark?.(); fx.puff(p, 18, '#ff8a5d', 3, 0.34, 1.7); if (c) c.sv = 4; }
+    else if (kind === 'first') { // the winner's place on the panel fills: up here the cup jumps for joy at the same moment
+      if (!c?.stand) return; fx.salute(3); if (calm()) return; for (let i = 0; i < 50 * quality.fx; i++) fx.conf1(a.set(p.x + rand(-1.2, 1.2), p.y - 0.4, p.z + 0.3), b.set(rand(-2.4, 2.4), rand(5, 10), rand(0.5, 4)));
+      c.sv = -11; crew.hold([c], 0.1).then(() => { if (c.stand) return crew.travel(c, null, 0.46, 1.1, { flip: 1, along: ease.io }).then(() => { if (!c.stand) return; c.sq = 0.1; c.sv = -10; hero.thump(4); cam.kick(0, -0.12, 0); fx.dustRing(c.root.position, 10, 1.2, 1.2); }); });
+    }
     else if (kind === 'party') { fx.party(1.6); if (c && !calm()) { c.hops = 1; c.hopT = 0; c.hopH = 0.3; c.hopD = 0.3; } }
   }
 

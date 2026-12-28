@@ -67,3 +67,12 @@
 - **Still shadows are drawn again over three frames**, not two, so the busiest frame carries less (`shadow.js`).
 - **Very short screens held sideways** (up to 380 pixels high) put the main button and two or three small ones in one row at the end, small ones as icons. On the narrowest, Replay (places) and Share (rundown) are only there with the phone upright.
 - **A comeback is decided at the first Win**, from the places at that moment. People who join or leave after it change nothing.
+
+### The ending in motion (second look at the leaderboard)
+- The question, the places and the rundown are one solid board that changes size. What was on it fades in 130 ms, the buttons stay under the thumb and the camera goes along with the frame. Before, two see-through boards crossed each other for a moment.
+- When the winner's place fills, the winner's cup up on the letters does a somersault, the letter thumps, confetti and three quick fireworks go off. The others on the podium feel the landing.
+- A block comes up out of the floor and the cup drops onto it. Before first place the empty block knocks twice and the rest steps into the shade.
+- Sips: bars and numbers run off the same clock, the last row first, so whoever had the most gets there last and only then gets the "Bottomless" tag.
+- With the phone sideways the whole name has to fit beside the board, so the board no longer cuts through the winner.
+- One perch less on the letters (5 cups beside the winner): the outermost one hung over the edge.
+- A phone taking the graphics away is expected and no longer logged as a fault.
