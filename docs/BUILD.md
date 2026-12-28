@@ -2,7 +2,7 @@
 
 Written for Windows and for someone who does not do this every day. Mac and Linux use the same commands. Lines in grey boxes are typed into a terminal, one at a time, each followed by Enter.
 
-The Windows steps have not been tried on a Windows PC, and the phone app projects have not been compiled yet. They were prepared on a Linux machine without Android Studio or Xcode. There, steps 1 to 3 were run from a clean copy on 27 December 2026 and worked: install, `dev`, `build`, `preview`, `preview` with `--https`, and the page answered at the computer's network address. No phone was connected.
+The Windows steps have not been tried on a Windows PC, and the iPhone project has never been compiled. The Android app was compiled on Linux, and it installs and starts in an emulator, but it has not been seen running on a phone. On the same Linux machine, steps 1 to 3 were run from a clean copy on 27 December 2026 and worked: install, `dev`, `build`, `preview`, `preview` with `--https`, and the page answered at the computer's network address. No phone was connected.
 
 | I want to... | Go to | Needs a Mac? |
 |---|---|---|
