@@ -73,11 +73,12 @@ function fill(list, mips, again = null) {
 // The exact pixels of a picture with see-through parts. A canvas would lose the colour where it is clear. Reading them at once
 // would wait until the graphics chip has finished everything it was given, so they are fetched when it passes a mark.
 async function pixels(img, w, h) {
+  let lost = false; const cv = gl.canvas, off = () => { lost = true; }; cv.addEventListener('webglcontextlost', off, { once: true });
   const tx = gl.createTexture(), fb = gl.createFramebuffer(), old = gl.getParameter(gl.FRAMEBUFFER_BINDING), was = gl.getParameter(gl.TEXTURE_BINDING_2D), flip = gl.getParameter(gl.UNPACK_FLIP_Y_WEBGL), pre = gl.getParameter(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL), px = new Uint8Array(w * h * 4);
   gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.bindTexture(gl.TEXTURE_2D, tx); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, img); gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tx, 0); const pb = gl.createBuffer(); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, pb); gl.bufferData(gl.PIXEL_PACK_BUFFER, px.byteLength, gl.STREAM_READ); gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, 0); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
   gl.bindFramebuffer(gl.FRAMEBUFFER, old); gl.bindTexture(gl.TEXTURE_2D, was); gl.deleteTexture(tx); gl.deleteFramebuffer(fb); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, flip); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, pre);
-  const mark = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush(); for (const t = performance.now(); mark && gl.getSyncParameter(mark, gl.SYNC_STATUS) !== gl.SIGNALED && performance.now() - t < 8000;) await new Promise((r) => setTimeout(r, 12));
-  gl.deleteSync(mark); if (gl.isContextLost()) throw new Error('the graphics were taken away'); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, pb); gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, px); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null); gl.deleteBuffer(pb); return px;
+  const mark = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush(); for (const t = performance.now(); mark && gl.getSyncParameter(mark, gl.SYNC_STATUS) !== gl.SIGNALED && performance.now() - t < 8000 && !lost;) await new Promise((r) => setTimeout(r, 12));
+  cv.removeEventListener('webglcontextlost', off); /* the mark and the picture went with them, even if the graphics are back by now */ if (lost || gl.isContextLost()) throw new Error('the graphics were taken away'); gl.deleteSync(mark); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, pb); gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, px); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null); gl.deleteBuffer(pb); return px;
 }
 const kindOf = (name) => (/_n$/.test(name) ? 'n' : 'c');
 // A scan straight from its file. Resolves to false if it has to be loaded the ordinary way.

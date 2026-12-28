@@ -4,7 +4,7 @@ import { MODES, MAX_PLAYERS, WIN } from '../board.js';
 import { COLORS, DICE, PLAIN, STYLE, THEMES } from './catalog.js';
 import { cleanStats } from './stats.js';
 
-export const KEYS = { game: 'sendy_v3', prefs: 'sendy_prefs', styles: 'sendy_styles', badges: 'sendy_badges', group: 'sendy_group' };
+export const KEYS = { game: 'sendy_v3', prefs: 'sendy_prefs', styles: 'sendy_styles', badges: 'sendy_badges', group: 'sendy_group', over: 'sendy_over' };
 const LIMIT = 200000;
 export const read = (k) => { try { const s = localStorage.getItem(k); return s && s.length < LIMIT ? JSON.parse(s) : null; } catch { return null; } };
 export const write = (k, v) => { try { v ? localStorage.setItem(k, JSON.stringify(v)) : localStorage.removeItem(k); return true; } catch { return false; } };
@@ -73,7 +73,7 @@ export function loadGame(raw, now = Date.now()) {
   if (!int(raw.turn, 0, players.length - 1)) return null;
   const last = move(raw.last);
   return {
-    v: 4, mode: raw.mode, players, turn: raw.turn, round: int(raw.round, 1, 1e6) ? raw.round : 1, pending: raw.pending === true, passed: raw.passed === true, water: raw.water === true, last, won: done.some((p) => p.id === won?.id) ? won : null, ask: raw.ask === true && done.length > 0,
+    v: 4, mode: raw.mode, players, turn: raw.turn, round: int(raw.round, 1, 1e6) ? raw.round : 1, pending: raw.pending === true, passed: raw.passed === true, water: raw.water === true, last, won: done.some((p) => p.id === won?.id) ? won : null, ask: raw.ask === true && done.length > 0, rose: raw.rose === true && done.length > 0,
     timers: (Array.isArray(raw.timers) ? raw.timers : []).filter((t) => isObj(t) && Number.isFinite(t.endsAt) && t.endsAt > now - 120000 && t.endsAt < now + 3660000 && line(t.label, 60)).slice(0, 60).map((t, i) => ({ id: line(t.id, 40) || `t${i}`, label: line(t.label, 60), endsAt: t.endsAt, ...(t.rang === true ? { rang: true } : {}) })),
     rules: (Array.isArray(raw.rules) ? raw.rules : []).filter((r) => isObj(r) && line(r.text, 80)).slice(0, 100).map((r) => ({ by: line(r.by, 24), text: line(r.text, 80) })),
   };

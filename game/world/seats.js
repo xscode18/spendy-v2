@@ -5,6 +5,7 @@
 // move when they have to.
 import * as THREE from 'three';
 import * as T from '../textures.js';
+import { WIN } from '../board.js';
 import { V, tilePos } from './common.js';
 
 // The size for this many players, and how far apart two of them have to stand.
@@ -49,7 +50,7 @@ export function createSeats({ scene, cups, stairs, turn, ctx }) {
     // After a whole table is put back at once, forget who came when.
     reset(i) { if (!piles.has(i)) return; piles.delete(i); for (const o of cups.values()) if (o.sat === i) { o.sat = null; o.over = null; } },
     step(hide, camera) {
-      let k = 0; if (!hide) for (const [i, P] of piles) { const n = P[0].length + P[1].length + P[2].length; if (n < 4 || k >= badges.length) continue; let still = 0; for (const p of P) for (const c of p) if (!c.busy) still++; if (still < 4) continue; const b = badges[k++]; if (b.material.map !== face(n)) { b.material.map = face(n); b.material.needsUpdate = true; } tilePos(i, q); b.position.set(q.x - 0.6, q.y, q.z + 0.63); /* over the gap beside the tile, so no word loses a letter */ b.scale.setScalar(camera.position.distanceTo(b.position) * 0.0208); b.visible = true; }
+      let k = 0; if (!hide) for (const [i, P] of piles) { const n = P[0].length + P[1].length + P[2].length; if (n < 4 || k >= badges.length) continue; let still = 0; for (const p of P) for (const c of p) if (!c.busy) still++; if (still < 4) continue; const b = badges[k++]; if (b.material.map !== face(n)) { b.material.map = face(n); b.material.needsUpdate = true; } tilePos(i, q); b.position.set(q.x + (i === WIN ? 0.6 : -0.6), q.y, q.z + 0.63); /* on Win it hangs on the free side: whoever is up next door has their name on the other */ /* over the gap beside the tile, so no word loses a letter */ b.scale.setScalar(camera.position.distanceTo(b.position) * 0.0208); b.visible = true; }
       for (; k < badges.length; k++) badges[k].visible = false;
     },
   };

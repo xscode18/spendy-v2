@@ -78,18 +78,18 @@ export function createCups(ctx) {
   }
   // One flight from here to a tile. `flip` and `spin` are whole turns; `h` is the height of the arc.
   async function travel(c, to, d, h, { spin = 0, flip = 0, air = 0.12, along = (k) => k, each } = {}) {
-    const a = c.root.position.clone(), b = V(), s0 = c.root.scale.x, last = V().copy(a), vel = V(); c.busy = true; c.seen = frame; if (h > 1.5) c.hush = true; if (to !== null) c.tile = c.dest = to; const s1 = home(c, b), dx = b.x - a.x, dz = b.z - a.z, len = Math.hypot(dx, dz) || 1, m = calm ? 0.5 : 1; let t0 = 0; if (calm) h *= 0.6;
+    const trip = (c.trip = (c.trip || 0) + 1), a = c.root.position.clone(), b = V(), s0 = c.root.scale.x, last = V().copy(a), vel = V(); c.busy = true; c.seen = frame; if (h > 1.5) c.hush = true; if (to !== null) c.tile = c.dest = to; const s1 = home(c, b), dx = b.x - a.x, dz = b.z - a.z, len = Math.hypot(dx, dz) || 1, m = calm ? 0.5 : 1; let t0 = 0; if (calm) h *= 0.6;
     await clock.tween(d, (k) => {
-      c.seen = frame; home(c, b); const q = along(k), pos = c.root.position; pos.lerpVectors(a, b, q); pos.y = lerp(a.y, b.y, q) + arc(k) * h; c.root.scale.setScalar(lerp(s0, s1, k)); if (!calm) { c.root.rotation.y = spin * ease.io(k) * 2 * PI; if (flip) spinMid(c, qa.setFromAxisAngle(X, -flip * ease.io(clamp(k * 1.12 - 0.04)) * 2 * PI)); }
+      if (c.trip !== trip) return; c.seen = frame; home(c, b); const q = along(k), pos = c.root.position; pos.lerpVectors(a, b, q); pos.y = lerp(a.y, b.y, q) + arc(k) * h; c.root.scale.setScalar(lerp(s0, s1, k)); if (!calm) { c.root.rotation.y = spin * ease.io(k) * 2 * PI; if (flip) spinMid(c, qa.setFromAxisAngle(X, -flip * ease.io(clamp(k * 1.12 - 0.04)) * 2 * PI)); }
       const lean = calm ? 0 : Math.cos(PI * k) * Math.min(0.16, 0.05 + len * 0.05); c.lx = (dz / len) * lean; c.lz = -(dx / len) * lean; c.lvx = c.lvz = 0; c.sq = m * air * Math.abs(Math.cos(PI * k)); c.sv = 0;
       const dt = (k - t0) * d; t0 = k; if (dt > 0) { vel.copy(pos).sub(last).divideScalar(dt); if (c.trail) { p1.copy(pos); fx.trail(c.trail, p1, vel, pos.distanceTo(last), c.color); } last.copy(pos); each?.(k, vel); }
     });
-    settle(c);
+    if (c.trip === trip) settle(c); // otherwise it was sent somewhere else on the way, and that flight started from where it was
   }
 
   /* ----- moves the game calls ----- */
   async function hop(id, to, step = 0, { h, t, quiet, last } = {}) {
-    const c = cups.get(id); if (!c) return; c.dest = to; c.hops = 0; c.droop = 0; c.flop = false; c.pass = !last && !t;
+    const c = cups.get(id); if (!c) return; c.trip = (c.trip || 0) + 1; c.dest = to; c.hops = 0; c.droop = 0; c.flop = false; c.pass = !last && !t;
     if (t) { c.busy = c.hush = true; c.sv = -6.5; await hold([c], 0.07); fx.dustRing(c.root.position, 6, 0.9, 1); await travel(c, to, t * 0.8, h, { air: 0.18, flip: cups.size > 8 ? 0 : 1, along: ease.io }); land(c, 9, 9); if (!quiet) { sfx.hop(step); buzz('hop'); } return; }
     // The last few tiles before Win play a touch slower, and the camera leans in.
     const near = to > c.tile && to >= WIN - 3 && !calm ? 1 : 0; if (near) cam.push(0.05 + (to - WIN + 3) * 0.035); tilePos(to, p0); tilePos(c.tile, p1); const dir = p0.x - p1.x; c.busy = true; c.sv = -4.8; c.lvz += dir * 0.9; await hold([c], 0.04); stairs.press(c.tile, 1.4);
@@ -200,7 +200,7 @@ export function createCups(ctx) {
   // passes through anybody. `now` puts them there without the jump.
   function crowd(id, now) {
     const win = cups.get(id); if (!win?.stand) return; const list = [...cups.values()].filter((c) => c !== win).sort((a, b) => b.tile - a.tile || (a.out || 99) - (b.out || 99)).filter((c, i) => i < 2 || c.tile >= 25).slice(0, 6);
-    list.forEach((c, i) => { const up = () => { seats.leave(c); c.stand = ctx.perch(i); }; c.cheer = i === 0 ? 1.55 : i === 1 ? 1.35 : 1.08; if (now) { up(); home(c, c.root.position); c.lp.copy(c.root.position); c.root.scale.setScalar(c.cheer); c.mv = 1; return; } clock.wait(0.1 + i * 0.24).then(() => { if (cups.get(c.id) !== c || !c.cheer) return; up(); return travel(c, null, 0.5, i % 2 ? 1.6 : 2.6, { flip: calm ? 0 : 1, along: ease.io }).then(() => { c.sq = 0.1; c.sv = -7; fx.dustRing(c.root.position, 6, 0.9, 0.9); }); }); });
+    list.forEach((c, i) => { const up = () => { seats.leave(c); c.stand = ctx.perch(i); }; c.cheer = i === 0 ? 1.55 : i === 1 ? 1.35 : 1.08; if (now) { up(); home(c, c.root.position); c.lp.copy(c.root.position); c.root.scale.setScalar(c.cheer); c.mv = 1; return; } clock.wait(0.1 + i * 0.24).then(() => { if (cups.get(c.id) !== c || !c.cheer) return; up(); return travel(c, null, 0.5, i % 2 ? 1.6 : 2.6, { flip: calm ? 0 : 1, along: ease.io }).then(() => { if (!c.stand) return; c.sq = 0.1; c.sv = -7; fx.dustRing(c.root.position, 6, 0.9, 0.9); }); }); });
   }
   // For a picture that will be kept: everyone has both feet on the ground.
   function ground() { for (const c of cups.values()) if (!c.busy) { c.hops = 0; c.hopT = 0; c.twirl = 0; } }
@@ -301,9 +301,10 @@ export function createCups(ctx) {
     let best = clamp(0.1, lo, hi), cost = 1e9; for (let i = -1; i < n; i++) { const x = clamp(i < 0 ? 0.1 : i % 2 ? sides[i] + 0.09 + half : sides[i] - 0.09 - half, lo, hi); let v = Math.abs(x - 0.1) + (x > 0.1 ? 0.25 : 0) - (Math.abs(x - c.tagX) < 0.05 ? 0.1 : 0); for (let j = 0; j < n; j += 2) v += 20 * Math.max(0, Math.min(x + half, sides[j + 1]) - Math.max(x - half, sides[j])); if (v < cost) { cost = v; best = x; } }
     return (c.tagX = best);
   }
-  function draw(camera, high, full) {
-    camera.updateMatrixWorld(); for (const c of cups.values()) if (c.tag.visible) inside(c.tag, camera, full, c.tagD); FR.setFromProjectionMatrix(MB.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)); const k = (high * CUP_H) / (2 * Math.tan((camera.fov * PI) / 360)); near = quality.near || 150;
-    if (cups.size > CLOSE) { let n = 0; for (const c of cups.values()) sizes[n++] = c.px; sizes.length = n; sizes.sort((a, b) => b - a); near = Math.max(near, sizes[CLOSE] * 1.12); } best = !!full; batch.begin(); for (const c of cups.values()) lay(c, camera, k); for (const q of ghosts) lay(q.c, camera, k); batch.end();
+  // `from` is where the picture starts, from the bottom up (-1 to 1): what lies lower is under a panel. Gives back what is in view.
+  function draw(camera, high, full, from = -1) {
+    camera.updateMatrixWorld(); for (const c of cups.values()) if (c.tag.visible) inside(c.tag, camera, full, c.tagD); MB.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); if (from > -1) { const e = MB.elements; for (let i = 1; i < 16; i += 4) e[i] = (2 * e[i] - (1 + from) * e[i + 2]) / (1 - from); } FR.setFromProjectionMatrix(MB); const k = (high * CUP_H) / (2 * Math.tan((camera.fov * PI) / 360)); near = quality.near || 150;
+    if (cups.size > CLOSE) { let n = 0; for (const c of cups.values()) sizes[n++] = c.px; sizes.length = n; sizes.sort((a, b) => b - a); near = Math.max(near, sizes[CLOSE] * 1.12); } best = !!full; batch.begin(); for (const c of cups.values()) lay(c, camera, k); for (const q of ghosts) lay(q.c, camera, k); batch.end(); return FR;
   }
   function lay(c, camera, k) {
     c.root.updateMatrixWorld(); const s = c.root.scale.x; BALL.center.copy(c.root.position).y += 0.6 * s; BALL.radius = 1.3 * s; const seen = FR.intersectsSphere(BALL), px = (k * s) / Math.max(0.1, camera.position.distanceTo(BALL.center)); c.px = seen ? px : 0; c.near = best || !ctx.soft && px > (c.id === ctx.turn ? quality.near || 150 : near) * (c.near ? 0.9 : 1.1); c.body.geometry = c.near ? geo.all : far.all;

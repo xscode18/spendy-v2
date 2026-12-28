@@ -1,12 +1,12 @@
 // The sun's shadow map. Everything that stands still is drawn once into `base`; each time something
 // moves, `base` is copied and only the moving things are drawn on top. When nothing moves, nothing is drawn.
-// Drawing the still ones again takes two frames, half of them in each, so that no single frame has to carry all of it.
+// Drawing the still ones again takes three frames, a third of them in each, so that no single frame has to carry all of it.
 // What moves is learned by watching: an object joins the movers the first time its matrix changes and
 // rejoins the still ones after a few quiet seconds.
 import * as THREE from 'three';
 import { U } from './shade.js';
 
-const STILL = 4, MOVING = 5, STILL2 = 6, QUIET = 240, TINY = 0.007, BIG = 0.045;
+const STILL = 4, MOVING = 5, STILL2 = 6, STILL3 = 7, QUIET = 240, TINY = 0.007, BIG = 0.045;
 const target = (n) => {
   const d = new THREE.DepthTexture(n, n, THREE.UnsignedShortType); d.compareFunction = THREE.LessEqualCompare; d.minFilter = d.magFilter = THREE.LinearFilter;
   return new THREE.WebGLRenderTarget(n, n, { format: THREE.RGFormat, type: THREE.UnsignedByteType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, generateMipmaps: false, depthTexture: d });
@@ -23,10 +23,10 @@ export function castBy(o, geo) {
 export function createShadows(renderer, sun) {
   const only = { layers: new THREE.Layers() }, dirNow = new THREE.Vector3(), dirWas = new THREE.Vector3(9, 9, 9), stats = { still: 0, moving: 0, skipped: 0 }, noop = () => {};
   let base = null, live = null, size = 0, original = null, stale = true, force = true, since = 0, coarse = 0, paused = false, stillSum = 0, moveSum = 0, stillWas = -1, moveWas = -1, diff = 0, hook = null; const sets = new Set(), M4 = new THREE.Matrix4(), ball = new THREE.Sphere();
-  // The half of the still things an object belongs to, so that both halves are about as much work.
-  // The second also has the moving things drawn on top, so it starts with a handicap.
-  const load = [0, 90000]; let half = false, whole = false; const eye = new THREE.Vector3(), aim = new THREE.Matrix4();
-  function home(o) { const u = o.userData; if (u.half === undefined) { const g = o.geometry, n = ((g.index ? g.index.count : g.attributes.position?.count) || 0) * (o.isInstancedMesh ? o.count || 1 : 1) + 12000; u.half = load[0] <= load[1] ? STILL : STILL2; load[u.half === STILL ? 0 : 1] += n; } return u.half; }
+  // The third of the still things an object belongs to, so that all three are about as much work.
+  // The last also has the moving things drawn on top, so it starts with a handicap.
+  const THIRDS = [STILL, STILL2, STILL3], load = [0, 0, 90000]; let part = 0, whole = false; const eye = new THREE.Vector3(), aim = new THREE.Matrix4();
+  function home(o) { const u = o.userData; if (u.third === undefined) { const g = o.geometry, n = ((g.index ? g.index.count : g.attributes.position?.count) || 0) * (o.isInstancedMesh ? o.count || 1 : 1) + 12000; const i = load.indexOf(Math.min(...load)); u.third = THIRDS[i]; load[i] += n; } return u.third; }
   // A set of models is spread all over the scene while the map covers the table, so a stand-in casts for the ones
   // whose shadow can land there.
   function standIn(o) { const t = new THREE.InstancedMesh(o.geometry, o.material, o.count); t.layers.set(home(t)); t.castShadow = true; t.frustumCulled = false; t.userData.of = o; sortDepth(t); o.castShadow = o.userData.sieve = false; o.geometry.boundingSphere || o.geometry.computeBoundingSphere(); o.parent.add(t); sets.add(t); }
@@ -59,17 +59,19 @@ export function createShadows(renderer, sun) {
   function render(lights, scene) {
     if (paused || !original.scope.enabled || !lights.length || !live) return; since++; stillSum = moveSum = diff = 0; if (original.scope.needsUpdate) force = true; original.scope.needsUpdate = false; look(scene);
     dirNow.copy(sun.position).sub(sun.target.position).normalize(); if (dirNow.distanceToSquared(dirWas) > 1.6e-5 || stillSum !== stillWas) stale = true;
-    if (!(stale || half || force || moveSum !== moveWas || diff > BIG || (diff > TINY && since >= 4))) { stats.skipped++; return; }
+    if (!(stale || part || force || moveSum !== moveWas || diff > BIG || (diff > TINY && since >= 4))) { stats.skipped++; return; }
     const back = renderer.getRenderTarget(); if (whole) force = true;
-    if (force) half = false;
-    if (!half && (stale || force)) {
-      // The picture on screen still belongs to the old map for one frame, so it keeps the old map's place in the world.
-      aim.copy(sun.shadow.matrix); strain(scene); pass(base, STILL, lights, scene, true); dirWas.copy(dirNow); stats.still++; stale = false; stillWas = stillSum; if (!force) { half = true; eye.setFromMatrixPosition(sun.matrixWorld); sun.shadow.matrix.copy(aim); return; }
+    if (force) part = 0;
+    if (!part && (stale || force)) {
+      // The picture on screen still belongs to the old map for two frames, so it keeps the old map's place in the world.
+      aim.copy(sun.shadow.matrix); strain(scene); pass(base, STILL, lights, scene, true); dirWas.copy(dirNow); stats.still++; stale = false; stillWas = stillSum; if (!force) { part = 1; eye.setFromMatrixPosition(sun.matrixWorld); sun.shadow.matrix.copy(aim); return; }
     }
-    // The second half is lit from where the sun was for the first one.
-    const m = sun.matrixWorld.elements, [x, y, z] = [m[12], m[13], m[14]], again = half && stale; if (half) sun.matrixWorld.setPosition(eye); if (half || force) pass(base, STILL2, lights, scene, false); half = false;
+    // The other two are lit from where the sun was for the first one.
+    const m = sun.matrixWorld.elements, [x, y, z] = [m[12], m[13], m[14]], again = part && stale; if (part) sun.matrixWorld.setPosition(eye);
+    if (part === 1) { aim.copy(sun.shadow.matrix); pass(base, STILL2, lights, scene, false); sun.shadow.matrix.copy(aim); sun.matrixWorld.setPosition(x, y, z); part = 2; return; }
+    if (force) pass(base, STILL2, lights, scene, false); if (part || force) pass(base, STILL3, lights, scene, false); part = 0;
     copy(); renderer.setRenderTarget(back); pass(live, MOVING, lights, scene, false); stats.moving++; sun.matrixWorld.setPosition(x, y, z);
-    remember(scene); stale = again; force = false; since = 0; stillWas = stillSum; moveWas = moveSum;
+    remember(scene); stale = !!again; force = false; since = 0; stillWas = stillSum; moveWas = moveSum;
   }
   // three builds a new shadow map object when a lost context comes back, so this runs again then.
   function install() { const scope = renderer.shadowMap; if (scope !== original?.scope) { original = { scope, render: scope.render }; hook = render; scope.render = hook; } scope.autoUpdate = false; force = stale = true; }

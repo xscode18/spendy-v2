@@ -42,7 +42,7 @@ The first four rows are final: two runs each, the higher number shown, no shader
 | Ultra, pool, 16 dressed (start, turn, board and one card only) | 148 | 250,000 | 245 MB, or 233 at pixel ratio 3 (was 285 in the same scenes) |
 
 What brought the peaks down:
-- **Still shadows are drawn again over two frames**, half in each (`shadow.js`). The peak was the frame in which something started or stopped moving and all of them were drawn at once. Compared in 14 moments of a throw: no visible difference. The loose card on the deck throws no shadow of its own any more, because it comes and goes with every card.
+- **Still shadows are drawn again over three frames**, a third in each (`shadow.js`). The peak was the frame in which something started or stopped moving and all of them were drawn at once. Compared in 14 moments of a throw: no visible difference. The loose card on the deck throws no shadow of its own any more, because it comes and goes with every card.
 - **At most about six cups in full detail**: the five largest, and whoever's turn it is. While the picture is soft behind a card, none. A photo has everybody in full detail.
 - **No corner shading behind a card**, where the soft picture hides it completely: two calls less.
 - **A saved game** puts its cups on the board with half-width prints for the moment until the packed ones are ready.

@@ -1,7 +1,7 @@
 // Screens that sit over the game for a moment: win podium, photo mode, replay, achievement plaque, theme wipe.
 import { buzz, sfx } from '../audio.js';
 import { WIN } from '../board.js';
-import { ends, fit, h, later, nth } from './dom.js';
+import { ends, fit, h, later, lit, nth } from './dom.js';
 import { I } from './icons.js';
 import { cup } from './draw.js';
 
@@ -20,68 +20,84 @@ export function createExtras(ctx) {
     setDock('win', h('div', { class: 's-panel s-ask' }, title, h('p', { class: 's-note' }, text),
       h('ul', { class: 's-left', 'aria-label': 'Still playing' }, left.slice(0, left.length > 6 ? 5 : 6).map((q) => h('li', { 'aria-label': `${q.name}, ${score(q)}` }, dot(q), h('b', {}, String(WIN - q.pos)), h('small', {}, 'away'))), left.length > 6 && h('li', { class: 'rest' }, h('b', {}, `+${left.length - 5}`), h('small', {}, 'more'))),
       btn('Keep going', () => res('go'), 'red big'), btn('Finish game', () => res('stop'), 'cream wide')));
-    awarded = { title, big: 32 }; room(); say(`${title.textContent}. ${text}`);
+    awarded = { title, big: 32, stop() {} }; room(); say(`${title.textContent}. ${text}`);
   }
 
   // Two pages. First the places, filled in from last to first; then the night in numbers.
-  function finish(w, order, { awards = [], rundown = null, canReplay = false, again = false } = {}) {
+  function finish(w, order, { awards = [], rundown = null, canReplay = false, again = false, onPage } = {}) {
     const page = again ? awarded?.panel?.dataset.page : 'places'; if (!again) won = []; awarded?.stop?.();
-    const last = order[order.length - 1], bar = (p) => ({ style: { '--k': part(p).toFixed(3), '--c': p.color } }), block = (p, i) => p && h('li', { class: `p${i + 1}` }, h('span', { class: 's-stand', html: cup(p.color, p.style, p.tag || '?') }), h('div', { class: 's-block' }, h('b', {}, String(i + 1)), h('span', { class: 's-name' }, p.name), h('small', {}, score(p))));
+    const last = order[order.length - 1], bar = (p) => ({ style: { '--k': part(p).toFixed(3), '--c': lit(p.color) } }), block = (p, i) => p && h('li', { class: `p${i + 1}` }, h('span', { class: 's-stand', html: cup(p.color, p.style, p.tag || '?') }), h('div', { class: 's-block' }, h('b', {}, String(i + 1)), h('span', { class: 's-name' }, p.name), h('small', {}, score(p))));
     const tool = (label, icon, fn, full) => h('button', { type: 'button', class: 's-btn cream tool', 'aria-label': full, onclick: async (e) => { const b = e.currentTarget; sfx.tap(); b.disabled = true; try { await fn(); } catch (x) { if (x?.name !== 'AbortError') toast('That didn’t work. Try again.'); } b.disabled = false; } }, h('span', { html: I[icon] }), label);
-    const rest = order.slice(3), title = h('h1', {}, `${w.name} sent it`), podium = h('ol', { class: 's-podium', 'aria-label': 'Final places' }, [0, 1, 2].map((i) => block(order[i], i)));
+    const rest = order.slice(3), title = h('h1', {}, `${w.name} sent it`), podium = h('ol', { class: `s-podium${order.length < 3 ? ' two' : ''}`, 'aria-label': 'Final places' }, [0, 1, 2].map((i) => block(order[i], i)));
     // Places below the podium get full-width rows of their own, each with a track that shows how far they came.
-    const places = rest.length > 0 && h('ol', { class: `s-rest${rest.length > 3 ? ' long' : ''}`, start: 4, 'aria-label': 'Other places', ...(rest.length > 3 ? { tabindex: 0 } : {}) }, rest.map((p, i) => h('li', bar(p), h('b', {}, String(i + 4)), dot(p), h('span', { class: 's-name' }, p.name), p === last && h('em', {}, 'rolls first'), h('small', {}, score(p)))));
+    const places = rest.length > 0 && h('ol', { class: `s-rest${rest.length > 3 ? ' long' : ''}`, start: 4, 'aria-label': 'Other places', ...(rest.length > 3 ? { tabindex: 0 } : {}) }, rest.map((p, i) => h('li', bar(p), h('b', {}, String(i + 4)), dot(p), h('span', { class: 's-name' }, p.name), p === last && rest.length < 4 && h('em', {}, 'rolls first'), h('small', {}, score(p)))));
     const told = rest.length > 0 && rest.length < 4, share = on.share && tool('Share', 'share', () => on.share());
 
-    const R = rundown || { totals: [], sips: [], facts: awards }, most = Math.max(1, ...R.sips.map((x) => x.value)), plates = h('ul', { class: 's-facts', 'aria-label': 'Awards' }, R.facts.map((a) => plate(a.title, [a.note, a.value].filter(Boolean).join(', '), a.player)), won.map(badgePlate));
+    const R = rundown || { totals: [], sips: [], facts: awards }, most = Math.max(1, ...R.sips.map((x) => x.value)), plates = h('ul', { class: 's-facts', 'aria-label': 'Awards' }, R.facts.map((a) => plate(a.title, (a.told || a.note || '').replace(/(\d) /g, '$1\u00a0'), a.player)), won.map(badgePlate));
     const totals = h('ul', { class: 's-totals', 'aria-label': 'The whole table' }, R.totals.map(([k, v]) => h('li', {}, h('b', { 'data-n': v }, String(v)), h('small', {}, v === 1 ? k.replace(/s$/, '') : k))));
-    const sips = h('ol', { class: 's-sips', 'aria-label': 'Most sips' }, R.sips.map((x) => h('li', { style: { '--k': (x.value / most).toFixed(3), '--c': x.player.color } }, dot(x.player), h('span', { class: 's-name' }, x.player.name), x.title && h('em', {}, x.title), h('b', { 'data-n': x.value }, String(x.value)), h('i', { class: 's-fill', 'aria-hidden': 'true' }))));
-    const tell = h('div', { class: 's-tell', tabindex: 0, 'aria-label': 'The rundown' }, totals, h('h3', {}, 'Who had the most sips'), sips, R.facts.length + won.length > 0 && h('h3', {}, 'And the rest of it'), plates);
+    const sips = h('ol', { class: 's-sips', 'aria-label': 'Most sips' }, R.sips.map((x) => h('li', { style: { '--k': (x.value / most).toFixed(3), '--c': lit(x.player.color) } }, dot(x.player), h('span', { class: 's-name' }, x.player.name), x.title && h('em', {}, x.title), h('b', { 'data-n': x.value }, String(x.value)), h('i', { class: 's-fill', 'aria-hidden': 'true' }))));
+    const more = h('h3', { hidden: !(R.facts.length + won.length) }, 'And the rest of it'), tell = h('div', { class: 's-tell', tabindex: 0, 'aria-label': 'The rundown' }, totals, h('h3', {}, 'Who had the most sips'), sips, more, plates), told2 = h('div', { class: 's-scroll' }, tell, h('b', { class: 's-more', 'aria-hidden': 'true' }, 'More'));
     const pages = {
       places: [podium, places, !told && h('p', { class: 's-note' }, `${last.name} finished last, so they roll first.`), btn('See the rundown', () => turn('rundown'), 'red big'), h('div', { class: 's-tools' }, tool('Rematch', 'die', () => on.rematch()), share, canReplay && on.replay && tool('Replay', 'replay', () => on.replay()))],
-      rundown: [tell, btn('Rematch', () => on.rematch(), 'red big'), h('div', { class: 's-tools' }, tool('Places', 'crown', () => turn('places'), 'Back to the places'), on.share && tool('Share', 'share', () => on.share()), tool('Players', 'people', () => on.lobby(), 'Change players'))],
+      rundown: [told2, btn('Rematch', () => on.rematch(), 'red big'), h('div', { class: 's-tools' }, tool('Places', 'crown', () => turn('places'), 'Back to the places'), on.share && tool('Share', 'share', () => on.share()), tool('Players', 'people', () => on.lobby(), 'Change players'))],
     };
     const panel = h('div', { class: 's-panel s-win' }, title); let seen = false;
     const turn = (k, first) => {
-      if (!first) awarded.stop(); panel.dataset.page = k; panel.replaceChildren(title, ...pages[k].filter(Boolean)); title.textContent = k === 'places' ? `${w.name} sent it` : 'The rundown'; awarded.tell = k === 'rundown' ? tell : null; room(); mark();
-      if (k === 'rundown') { tell.scrollTop = 0; if (!first) { say(`The rundown. Most sips: ${R.sips[0]?.player.name}, ${R.sips[0]?.value}.`); panel.querySelector('.s-btn.big')?.focus({ preventScroll: true }); } if (!seen && !again) tally(panel); seen = true; }
+      const was = first ? 0 : panel.offsetHeight; if (!first) awarded.stop(); panel.dataset.page = k; panel.replaceChildren(title, ...pages[k].filter(Boolean)); title.textContent = k === 'places' ? `${w.name} sent it` : 'The rundown'; awarded.tell = k === 'rundown' ? tell : null;
+      if (first) setDock('win', panel); if (k === 'rundown') tell.scrollTop = 0; room(); mark(); onPage?.(k); if (!first) { grow(panel, was); const top = R.sips[0]; say(k === 'places' ? title.textContent : `The rundown.${top?.value ? ` Most sips: ${top.player.name}, ${top.value}.` : ''}`); panel.querySelector('.s-btn.big')?.focus({ preventScroll: true }); }
+      if (k === 'rundown') { if (!seen && !again) tally(panel); seen = true; }
     };
-    awarded = { title, panel, plates, big: 32, stop() {} }; const mark = ends(tell); setDock('win', panel); turn(page || 'places', true); if (!again) board(panel, podium, places);
+    awarded = { title, panel, plates, more, big: 32, stop() {} }; const mark = ends(tell); turn(page || 'places', true); if (!again) board(panel, podium, places);
     wonAt = performance.now(); say(`${w.name} wins. ${order.slice(1, 3).map((p, i) => `${p.name} is ${i ? 'third' : 'second'}.`).join(' ')}`);
+  }
+  // Turning the page: the frame slides to its new height and what is on it comes up line by line. The picture is told the final height
+  // at once, so the camera is there first.
+  function grow(panel, was) {
+    const now = panel.offsetHeight; if (ctx.still() || !panel.animate || !was || !now) return; ctx.gliding = true; panel.classList.add('gliding');
+    const end = () => { panel.classList.remove('gliding'); ctx.gliding = false; ctx.report?.(); }, a = panel.animate([{ height: `${was}px` }, { height: `${now}px` }], { duration: 360, easing: 'cubic-bezier(.3,.9,.35,1)' }); a.onfinish = a.oncancel = end;
+    [...panel.children].slice(1).forEach((e, i) => e.animate([{ opacity: 0, transform: 'translateY(18px)' }, { opacity: 1, transform: 'none' }], { duration: 260, delay: i * 40, easing: 'cubic-bezier(.2,.8,.3,1)', fill: 'backwards' }));
   }
   // The board fills up from the bottom: last place first, one row after the other, then third, second, a held breath, and the winner.
   // A tap anywhere on the panel, or turning the page, shows everything at once.
   async function board(panel, podium, places) {
     if (ctx.still()) return; const rows = places ? [...places.children].reverse() : [], top = [3, 2, 1].map((i) => podium.querySelector(`.p${i}`)).filter(Boolean), all = [...rows, ...top]; let on = true;
-    const stop = () => { if (!on) return; on = false; panel.classList.remove('filling'); for (const e of all) e.classList.remove('wait'); if (places) places.scrollTop = 0; }; awarded.stop = stop; panel.addEventListener('pointerdown', stop, { once: true });
+    const stop = () => { if (!on) return; on = false; panel.classList.remove('filling'); for (const e of all) e.classList.remove('wait', 'in'); if (places) places.scrollTo ? places.scrollTo({ top: 0, behavior: 'smooth' }) : (places.scrollTop = 0); }; awarded.stop = stop; panel.addEventListener('pointerdown', stop, { once: true });
     panel.classList.add('filling'); for (const e of all) e.classList.add('wait'); if (places) places.scrollTop = places.scrollHeight; await later(650);
-    for (const [i, e] of rows.entries()) { if (!on || !panel.isConnected) return; e.classList.remove('wait'); e.classList.add('in'); if (places.scrollHeight > places.clientHeight) places.scrollTop = Math.max(0, e.offsetTop - places.offsetTop - 34); sfx.add(i); await later(Math.max(130, Math.min(300, 2200 / rows.length))); }
-    for (const e of top) { const first = e === top.at(-1); if (first) { sfx.tick(true); await later(360); if (on) sfx.tick(true); await later(360); } if (!on || !panel.isConnected) return; e.classList.remove('wait'); e.classList.add('in'); if (first) { sfx.cheers?.(); buzz('result'); } else sfx.land(); await later(first ? 700 : 430); }
+    for (const [i, e] of rows.entries()) { if (!on || !panel.isConnected) return; e.classList.remove('wait'); e.classList.add('in'); if (places.scrollHeight > places.clientHeight) { const top = Math.max(0, e.offsetTop - places.offsetTop - (places.clientHeight - e.offsetHeight) / 2); if (places.scrollTo) places.scrollTo({ top, behavior: 'smooth' }); else places.scrollTop = top; } sfx.add(i); await later(Math.max(130, Math.min(300, 2200 / rows.length))); }
+    for (const e of top) { const first = e === top.at(-1); if (first) { sfx.tick(true); await later(360); if (on && panel.isConnected) sfx.tick(true); await later(360); } if (!on || !panel.isConnected) return; e.classList.remove('wait'); e.classList.add('in'); if (first) { sfx.cheers?.(); buzz('result'); } else sfx.land(); await later(first ? 1080 : 430); }
     stop();
   }
   // The numbers on the second page run up to their value while the bars fill.
   async function tally(panel) {
-    if (ctx.still() || typeof requestAnimationFrame !== 'function') return; const all = [...panel.querySelectorAll('[data-n]')].map((e) => [e, +e.dataset.n]), t0 = performance.now(), D = 1100; let on = true, tick = 0; panel.classList.add('counting');
+    if (ctx.still() || typeof requestAnimationFrame !== 'function') return; const all = [...panel.querySelectorAll('[data-n]')].map((e) => [e, +e.dataset.n]), t0 = performance.now() + 240, D = 1100; let on = true, tick = 0; panel.classList.add('counting');
     const stop = () => { if (!on) return; on = false; for (const [e, n] of all) e.textContent = String(n); panel.classList.remove('counting'); }; awarded.stop = stop; panel.addEventListener('pointerdown', stop, { once: true });
-    const step = () => { if (!on) return; const k = Math.min(1, (performance.now() - t0) / D), e = 1 - (1 - k) ** 3; if (k === 1 || !panel.isConnected) { stop(); return; } for (const [b, n] of all) b.textContent = String(Math.round(n * e)); if (k * 9 > tick) { tick++; sfx.tick(false); } requestAnimationFrame(step); }; step();
+    const step = () => { if (!on) return; const k = Math.min(1, Math.max(0, (performance.now() - t0) / D)), e = 1 - (1 - k) ** 3; if (k === 1 || !panel.isConnected) { stop(); return; } for (const [b, n] of all) b.textContent = String(Math.round(n * e)); if (k * 9 > tick) { tick++; sfx.tick(false); } requestAnimationFrame(step); }; step();
   }
 
   // The name and the cups on it are half of this screen, so the panel leaves them at least this much. It gives up size in steps, and only
   // as far as it has to: measured, because long names and many players make it taller on any phone. Beside the picture it has its own rules.
   const VIEW = 215, LESS = ['s-snug', 's-tight', 's-least'];
   function room() {
-    if (!awarded?.title.isConnected) return; const p = awarded.title.parentNode, high = root.clientHeight, aside = root.classList.contains('s-side'), free = high > 0 && !aside, list = awarded.tell;
+    if (!awarded?.title.isConnected) return; const p = awarded.title.parentNode, high = root.clientHeight, aside = root.classList.contains('s-side'), free = high > 0 && !aside, list = awarded.tell, long = p.querySelector('.s-rest.long'), enough = () => (aside ? p.scrollHeight <= p.clientHeight + 1 : !free || high - ctx.dock.offsetHeight >= VIEW); if (long) long.style.maxHeight = '';
     p.classList.remove(...LESS); let size = awarded.big;
     // The second page is for reading: its list takes the height there is and scrolls.
-    if (list) { fit(awarded.title, size, 18); list.style.maxHeight = high > 0 ? '0px' : ''; if (high > 0) list.style.maxHeight = `${Math.max(120, high - (aside ? 12 : high < 661 ? 58 : Math.min(VIEW, high * 0.22)) - (aside ? p.offsetHeight : ctx.dock.offsetHeight))}px`; }
-    else for (const c of [null, ...LESS]) { if (c) { p.classList.add(c); size = Math.max(24, size - 4); } fit(awarded.title, size, 18); level(); if (!free || high - ctx.dock.offsetHeight >= VIEW) break; }
+    if (list) { fit(awarded.title, size, 18); list.style.maxHeight = high > 0 ? '0px' : ''; if (high > 0) list.style.maxHeight = `${Math.max(aside ? 84 : 120, high - (aside ? 12 : high < 661 ? 58 : Math.min(VIEW, high * 0.22)) - (aside ? p.offsetHeight : ctx.dock.offsetHeight))}px`; }
+    else for (const c of [null, ...LESS]) { if (c) { p.classList.add(c); size = Math.max(24, size - 4); } fit(awarded.title, size, 18); level(); if (enough()) break; }
+    // A long list of places takes what is left over, in whole rows and a bit of the next one.
+    if (!list && long && high > 0) { const row = long.firstChild.offsetHeight, spare = aside ? high - 10 - p.offsetHeight : high - ctx.dock.offsetHeight - VIEW - 42, have = long.offsetHeight, k = row && spare > row ? Math.min(long.children.length, Math.floor((have + spare - 15) / row - 0.4)) : 0; if (k) long.style.maxHeight = k < long.children.length ? `${Math.round((k + 0.4) * row) + 15}px` : 'none'; }
+    if (list && high > 0) fold(list);
     ctx.report?.(); // at once: on a busy phone the size watcher is late, and the picture would be framed for the old panel
   }
   new ResizeObserver(room).observe(root);
-  // First place always stands a clear step above the other two, however many lines their names take.
-  function level() { const b = [...ctx.dock.querySelectorAll('.s-block')]; if (b[0]) b[0].style.minHeight = ''; const tall = Math.max(0, ...b.slice(1).map((x) => x.offsetHeight)); if (b[0] && tall && b[0].offsetHeight < tall + 14) b[0].style.minHeight = `${tall + 14}px`; }
+  // Where a page that goes on is cut: through the next row, so it is plain that there is more, never just under one.
+  function fold(list) { const h = list.clientHeight; if (!h || list.scrollHeight <= h + 6) return; const y0 = list.getBoundingClientRect().top - list.scrollTop, near = [...list.querySelectorAll('li,h3')].some((e) => { const r = e.getBoundingClientRect(), d = h - (r.bottom - y0), into = h - (r.top - y0); return (d > -10 && d < 16) || (into > 0 && into < 9); }); if (near) list.style.maxHeight = `${h - 20}px`; }
+  // A podium has steps: third the lowest, second above it, first a clear step above both, however many lines their names take.
+  function level() {
+    const b = [1, 2, 3].map((i) => ctx.dock.querySelector(`.p${i} .s-block`)); let low = 0; for (const x of b) if (x) x.style.minHeight = ''; const all = b.map((x) => x?.offsetHeight || 0);
+    for (const i of [2, 1, 0]) { if (!b[i] || !all[i]) continue; const need = low ? low + (i ? 9 : 15) : 0; if (all[i] < need) b[i].style.minHeight = `${need}px`; low = Math.max(all[i], need); }
+  }
   // A badge earned by this game gets a plate among the awards, so nothing ever covers the winner.
-  function hang(a) { won.push(a); const el = badgePlate(a); awarded.plates.append(el); return el; }
+  function hang(a) { won.push(a); const el = badgePlate(a); awarded.plates.append(el); awarded.more.hidden = false; return el; }
 
   /* ----- replay ----- */
   let tip = null;

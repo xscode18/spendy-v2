@@ -37,13 +37,15 @@ export function sharedGame() {
     find() { const a = ownGame(), b = loadGame(read(KEYS.game)); return a && !(b && same(a, b)) ? a : b; },
     // The stored version of this game, if another tab has played on. From here on it counts as ours.
     newer(g) { if (text(KEYS.game) === mine) return null; const now = loadGame(read(KEYS.game)); if (!now || !same(now, g)) return null; mine = text(KEYS.game); return now; },
+    // A finished game leaves its players' ids behind, so another tab that still shows it does not store it again by itself.
+    over(g) { const a = read(KEYS.over); return Array.isArray(a) && g.players.some((p) => a.includes(p.id)); },
     get empty() { return text(KEYS.game) === null; },
     // False if another tab has played this same game further: then this copy is the old one and is not written.
     // `take` is for a game that someone starts here on purpose.
     save(g, take) {
-      own(g); if (text(KEYS.game) !== mine && !take) { const now = loadGame(read(KEYS.game)); if (now && same(now, g)) return false; if (document.hidden) return true; }
+      own(g); if (take) write(KEYS.over, null); if (text(KEYS.game) !== mine && !take) { const now = loadGame(read(KEYS.game)); if (now && same(now, g)) return false; if (document.hidden) return true; }
       put(g); return true;
     },
-    end() { own(null); if (text(KEYS.game) === mine) put(null); }, // another tab's game stays
+    end() { own(null); if (text(KEYS.game) !== mine) return; const g = read(KEYS.game); if (Array.isArray(g?.players)) write(KEYS.over, g.players.map((p) => p?.id)); put(null); }, // another tab's game stays
   };
 }

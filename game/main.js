@@ -43,7 +43,7 @@ export async function mount(root, opts = {}) {
   await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
 
   const clock = makeClock(), still = matchMedia('(prefers-reduced-motion: reduce)'), prefs = cleanPrefs(read(KEYS.prefs), still.matches), stored = sharedPrefs(prefs), savePrefs = stored.save, slot = sharedGame();
-  const fresh = () => ({ v: 4, mode: 'full', players: [], turn: 0, round: 1, pending: false, passed: false, water: false, last: null, won: null, ask: false, timers: [], rules: [] });
+  const fresh = () => ({ v: 4, mode: 'full', players: [], turn: 0, round: 1, pending: false, passed: false, water: false, last: null, won: null, ask: false, rose: false, timers: [], rules: [] });
   // `phase` is what is on screen. During photo mode and replays, `under` remembers what they cover.
   let S = fresh(), world, phase = 'lobby', under = null, frozen = false, saved = null, throwIt = null, game = 0, raf = 0, dead = false, over = null, sixes = 0, safeArea = null, ringAgain = null, onCard = '', redraw = null, staged = null;
   // After someone reaches Win the phase is `ask` until the others say whether they play on, and `win` once the game is over for everyone.
@@ -83,7 +83,7 @@ export async function mount(root, opts = {}) {
     layout: (t, b, side = 0) => { safeArea = [t, b, side]; layout(); if (root.classList.contains('s-empty')) opts.onLobby?.(t, b); },
     add: (n) => addPlayer(n), remove: (id) => { S.players = S.players.filter((p) => p.id !== id); world.removeCup(id); sfx.tap(); save(); }, mode: (m) => { S.mode = m; world.setMode(m); save(); }, tier: setTier,
     start: () => { retilt(); return soon(start); }, resume: () => { retilt(); return soon(resume); }, roll: () => throwIt && throwIt({ x: 0, z: 0 }), board: (v) => S.players[S.turn] && world.look(v ? 'board' : 'cup', S.players[S.turn].id, 0.4),
-    menu: (f) => ui.menu(S, prefs, f, { badges: badges.list }), menuClosed: () => {}, prefs: prefsChanged,
+    menu: (f) => ui.menu(S, prefs, f, { badges: badges.list, results: S.players.some((p) => p.done) && !['win', 'lobby'].includes(real()) }), menuClosed: () => {}, prefs: prefsChanged,
     clearTimer: (id) => { S.timers = S.timers.filter((t) => t.id !== id); save(); ui.timers(S.timers); }, dropRule: (r) => { S.rules = S.rules.filter((x) => x !== r); save(); },
     kick, join, rematch, lobby: toLobby, finish: callIt, color: setColor, style: setStyle, theme: setTheme, dieSkin: setDie,
     customs: (c = {}) => { for (const k of ['dares', 'rules']) if (c[k]) prefs[k] = cleanList(c[k]); savePrefs(); }, share, replay: playReplay, photo: openPhoto,
@@ -110,7 +110,7 @@ export async function mount(root, opts = {}) {
   };
   // The same game was played on in another tab. Go on from there instead of from the old copy on this screen.
   function catchUp() {
-    if (dead || document.hidden || !['play', 'card', 'ask'].includes(real())) return; const now = slot.newer(S); if (!now) { if (slot.empty) save(); return; }
+    if (dead || document.hidden || !['play', 'card', 'ask'].includes(real())) return; const now = slot.newer(S); if (!now) { if (slot.empty && !slot.over(S)) save(); return; } // wiped storage is filled again, a game that was finished in the other tab stays finished
     if (ui.menuOpen) ui.closeMenu(); halt(); S = now; world.setMode(S.mode); rebuild(); world.progress(S.players, true); restart(); ui.toast('Caught up with your other tab');
   }
   const cur = () => S.players[S.turn]; let jump = true; // after a resize the picture takes its place at once instead of sliding there
@@ -137,12 +137,14 @@ export async function mount(root, opts = {}) {
     const p = { id: uid(), name, tag: initials(name), pos, color: [want, color].find((c) => c && !used.has(c)) || COLORS.find((c) => !used.has(c)) || COLORS[0], rolls: 0, style: cleanStyle(style), stats: newStats(), done: 0 }; S.players.push(p); world.addCup(p); return p;
   }
   function addPlayer(raw) { const e = checkName(raw); if (!e) { newPlayer(raw); save(); } return e; }
-  function join(raw) { const e = checkName(raw); if (e) return e; const p = newPlayer(raw, Math.min(...(active().length ? active() : S.players).map((q) => q.pos))); save(); ui.bar(S); ui.toast(real() === 'win' ? `${p.name} is in for the next one` : `${p.name} joins at tile ${p.pos}, level with last place`); if (phase === 'card' && onCard === 'swap') restart(); redraw?.(); return ''; }
+  function join(raw) { const e = checkName(raw); if (e) return e; const p = newPlayer(raw, Math.min(...(active().length ? active() : S.players).map((q) => q.pos))); save(); ui.bar(S); if (real() === 'win' && over?.shown) finish(); ui.toast(real() === 'win' ? `${p.name} is in for the next one` : `${p.name} joins at tile ${p.pos}, level with last place`); if (phase === 'card' && onCard === 'swap') restart(); redraw?.(); return ''; }
   function kick(id) {
-    const i = S.players.findIndex((p) => p.id === id); if (i < 0 || S.players.length <= 2) return; const was = i === S.turn; S.players.splice(i, 1); world.removeCup(id);
+    const i = S.players.findIndex((p) => p.id === id); if (i < 0 || S.players.length <= 2) return; const was = i === S.turn, asked = latest()?.id === id; S.players.splice(i, 1); world.removeCup(id);
     if (i < S.turn) S.turn--; S.turn %= S.players.length; if (S.last?.id === id) S.last = null; if (S.won?.id === id) S.won = null;
     if (real() === 'win') { save(); ui.bar(S); if (over?.shown) finish(); return; }
-    if (active().length < 2) { callIt(); return; } while (cur().done && (was || real() === 'ask')) S.turn = (S.turn + 1) % S.players.length; if (real() === 'ask') { S.pending = S.passed = false; restart(); return; }
+    if (active().length < 2) { callIt(); return; }
+    if (real() === 'ask') { if (asked) S.ask = false; /* the table has answered about everybody else */ if (S.passed) pass(was ? i : S.turn + 1); /* still cheering: the turn was not handed on yet */ else while (cur().done) S.turn = (S.turn + 1) % S.players.length; S.pending = S.passed = false; restart(); return; }
+    while (was && cur().done) S.turn = (S.turn + 1) % S.players.length;
     if (was) { S.pending = S.passed = false; restart(); } else if (phase === 'card' && onCard === 'swap') restart(); else { save(); ui.bar(S); }
   }
 
@@ -172,7 +174,7 @@ export async function mount(root, opts = {}) {
   function begin() { badges.visit(prefs.theme); if (S.players.length >= 8) badges.earn('crowd'); sixes = 0; }
   async function start() {
     if (S.players.length < 2 || phase !== 'lobby') return; sound.unlock(); keepAwake(); const g = ++game; phase = 'play'; saved = null; document.activeElement?.blur?.();
-    Object.assign(S, { turn: 0, round: 1, timers: [], rules: [], pending: false, passed: false, water: false, last: null, won: null, ask: false }); S.players.forEach((p) => { p.done = 0; }); save(true); begin(); ui.clearDock(); ui.bar(S); playMusic('play'); world.look('board', null, 0.8); world.moveSign(true); await clock.wait(0.25); if (g !== game) return;
+    Object.assign(S, { turn: 0, round: 1, timers: [], rules: [], pending: false, passed: false, water: false, last: null, won: null, ask: false, rose: false }); S.players.forEach((p) => { p.done = 0; }); save(true); begin(); ui.clearDock(); ui.bar(S); playMusic('play'); world.look('board', null, 0.8); world.moveSign(true); await clock.wait(0.25); if (g !== game) return;
     world.setLobby(false); await Promise.all(S.players.map((p, i) => clock.wait(i * Math.min(0.06, 0.42 / Math.max(1, S.players.length - 1))).then(() => world.hop(p.id, 0, i, { h: 3.6, t: 0.7 })))); await clock.wait(0.22); if (g !== game) return;
     run(g);
   }
@@ -182,7 +184,7 @@ export async function mount(root, opts = {}) {
   // Picks the turn up again from the saved state, with every cup on the tile it belongs on.
   function restart() { halt(); const g = game; phase = 'play'; world.hideCard(); world.setLobby(false); S.players.forEach((p) => seat(world, p.id, p.pos)); world.progress(S.players); save(); ui.clearDock(); ui.bar(S); clock.wait(0.35).then(() => g === game && run(g)); }
   async function rematch() {
-    if (real() !== 'win') return; const order = ranking(), last = order[order.length - 1]; halt(); const g = game; phase = 'play'; over = null; world.calmDown(); S.players.forEach((p) => { p.pos = 0; p.rolls = 0; p.done = 0; p.stats = newStats(); }); Object.assign(S, { turn: S.players.indexOf(last), round: 1, pending: false, passed: false, water: false, last: null, won: null, ask: false, rules: [] }); save(true); begin();
+    if (real() !== 'win') return; const last = (over?.order || []).filter((p) => S.players.includes(p)).at(-1) || ranking().at(-1); halt(); const g = game; phase = 'play'; over = null; world.calmDown(); S.players.forEach((p) => { p.pos = 0; p.rolls = 0; p.done = 0; p.stats = newStats(); }); Object.assign(S, { turn: S.players.indexOf(last), round: 1, pending: false, passed: false, water: false, last: null, won: null, ask: false, rose: false, rules: [] }); save(true); begin();
     ui.clearDock(); ui.bar(S); playMusic('play'); world.look('board', null, 0.9); await Promise.all(S.players.map((p, i) => clock.wait(i * 0.06).then(() => world.hop(p.id, 0, i, { h: 4, t: 0.9 })))); if (g !== game) return; S.players.forEach((p) => world.refill(p.id)); await clock.wait(0.4); if (g === game) run(g);
   }
   const ranking = () => ranked(S.players);
@@ -204,8 +206,8 @@ export async function mount(root, opts = {}) {
     }
   }
   // On to the next one who is still playing. A round is over each time the turn comes past the first seat.
-  function pass() {
-    let lap = false; do { S.turn = (S.turn + 1) % S.players.length; lap ||= S.turn === 0; } while (cur().done); if (roundOver(S.players, S.turn)) countPlaces(S.players);
+  function pass(next = S.turn + 1) {
+    const n = S.players.length; while (S.players[next % n].done) next++; const lap = next >= n; S.turn = next % n; if (roundOver(S.players, S.turn)) countPlaces(S.players);
     if (lap) { S.round++; S.water = S.round % 4 === 1; }
   }
   function waitForRoll(p) {
@@ -291,7 +293,7 @@ export async function mount(root, opts = {}) {
   // Someone reached Win. They are out and keep their place; the others are asked whether they play on for the next one.
   // With a single player left there is nobody to play against, so then the game is over. Returns true in that case.
   async function win(p) {
-    const g = game, first = !S.players.some((q) => q.done); p.done = 1 + Math.max(...S.players.map((q) => q.done || 0)); countPlaces(S.players); if (first) S.won = S.last?.id === p.id && path(S.last.from, S.last.n).at(-1) === WIN ? S.last : null;
+    const g = game, first = !S.players.some((q) => q.done); p.done = 1 + Math.max(...S.players.map((q) => q.done || 0)); countPlaces(S.players, p); if (first) S.rose = S.players.length > 2 && p.stats.worst === S.players.length - 1; if (first) S.won = S.last?.id === p.id && path(S.last.from, S.last.n).at(-1) === WIN ? S.last : null;
     Object.assign(S, { pending: false, passed: true, ask: true }); if (active().length < 2) { await ending(p); return true; }
     phase = 'ask'; ui.clearDock(); world.mark(-1); world.progress(S.players); save(); playMusic('win'); staged = p; await world.celebrate(p.id); return g !== game;
   }
@@ -310,16 +312,17 @@ export async function mount(root, opts = {}) {
   }
   async function home() { staged = null; const high = S.players.filter((p) => up(p.id)); world.calmDown(); await Promise.all(high.map((p, i) => world.hop(p.id, p.pos, i, { h: 2.6 + (i % 3) * 0.4, t: 0.62 + i * 0.05 }))); }
   // The table calls it a night: from the menu, or because so many left that nobody is there to play against.
-  function callIt() { if (real() === 'win' || real() === 'lobby' || !S.players.some((p) => p.done)) return; halt(); world.hideCard(); world.setLobby(false); S.players.forEach((p) => seat(world, p.id, p.pos)); return ending(); }
+  function callIt() { if (real() === 'win' || real() === 'lobby' || !S.players.some((p) => p.done)) return; halt(); const p = cur(); if (S.pending && p.pos === WIN && !p.done) p.done = 1 + latest().done; /* that throw was already on its way to Win */ world.hideCard(); world.setLobby(false); S.players.forEach((p) => seat(world, p.id, p.pos)); return ending(); }
   // Over for everyone: the winner on the letters, then the places from last to first, then the night in numbers.
   async function ending(late) {
     phase = 'win'; redraw = null; S.ask = false; ui.clearDock(); world.mark(-1); world.target(-1); world.tag(null); world.progress(S.players); const g = game, n = S.players.length, order = ranking(), winner = order[0]; save(); playMusic('win');
-    over = { winner, awards: awards(S.players, S.mode), last: S.won, count: n, rounds: S.round, order, rundown: rundown(S.players, S.mode, S.round), shown: false, card: null };
+    const most = Math.max(...S.players.map((p) => p.rolls)), rounds = most === S.round - 1 ? most : S.round, night = rundown(S.players, S.mode, rounds); // a round that was only opened is not counted
+    over = { winner, awards: night.best, last: S.won, count: n, rounds, order, rundown: night, shown: false, card: null };
     // The first one home gets the stage. If somebody else is standing there, or came in last just now, that one is cheered and makes room.
-    if (staged !== winner) { if (late && late !== winner) { world.burst('party', late.id); await clock.wait(0.7); if (g !== game) return; } await home(); if (g !== game) return; staged = winner; await world.celebrate(winner.id); if (g !== game) return; }
-    clock.rate = 1; over.shown = true; finish(); badges.earn('first'); if (S.mode === 'dry') badges.earn('dry'); if (n > 2 && winner.stats.worst === n - 1) badges.earn('comeback');
+    if (staged !== winner) { if (late && late !== winner) { world.burst('party', late.id); await clock.wait(0.7); if (g !== game) return; } await home(); if (g !== game) return; staged = winner; await world.celebrate(winner.id); await clock.wait(0.7); if (g !== game) return; } // the camera has pulled back to the whole name before the panel comes up
+    clock.rate = 1; over.shown = true; world.tag(winner.id, true); finish(); badges.earn('first'); if (S.mode === 'dry') badges.earn('dry'); if (S.rose) badges.earn('comeback');
   }
-  function finish() { const here = new Set(S.players); ui.finish(over.winner, over.order.filter((p) => p === over.winner || here.has(p)), { awards: over.awards, rundown: over.rundown, mode: S.mode, canReplay: canReplay() }); }
+  function finish() { const here = new Set(S.players); ui.finish(over.winner, over.order.filter((p) => p === over.winner || here.has(p)), { awards: over.awards, rundown: over.rundown, mode: S.mode, canReplay: canReplay(), onPage: (k) => world.tag(k === 'places' ? over?.winner.id : null, true) }); }
   const canReplay = () => !!over?.last && over.last.id === over.winner.id && S.players.includes(over.winner);
   // Made when someone presses Share, so the party on screen never stops for a picture nobody asked for. It takes well
   // under the five seconds a browser allows between a tap and the share sheet.

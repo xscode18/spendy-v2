@@ -42,7 +42,7 @@ export function createMenu(ctx) {
     // The question is a new button, so the second half of a double tap cannot answer it (oneTap in dom.js).
     const end = btn('End this game', () => { const sure = btn('Tap again to end it for everyone', () => { close(); on.lobby(); }, 'red wide'); end.replaceWith(sure); sure.focus({ preventScroll: true }); }, 'cream wide');
     // Once somebody has made it to Win there are results to show, so the game is finished instead of dropped.
-    const over = !lobby && ctx.root.dataset.scene === 'play' && s.players.some((p) => p.done) && btn('Finish game', () => { const sure = btn('Tap again to finish for everyone', () => { close(); on.finish(); }, 'red wide'); over.replaceWith(sure); sure.focus({ preventScroll: true }); }, 'cream wide');
+    const over = !lobby && more?.results && btn('Finish game', () => { const sure = btn('Tap again to finish for everyone', () => { close(); on.finish(); }, 'red wide'); over.replaceWith(sure); sure.focus({ preventScroll: true }); }, 'cream wide');
     const photo = on.photo && h('button', { type: 'button', class: 's-btn cream wide', onclick: () => { sfx.tap(); close(); on.photo(); } }, h('span', { html: I.camera }), 'Photo mode');
 
     /* settings */
