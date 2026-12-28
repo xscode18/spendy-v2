@@ -1,0 +1,210 @@
+{
+ "lobby": {
+  "calls": 128,
+  "tris": 203333,
+  "textures": 122,
+  "geometries": 97,
+  "programs": 69,
+  "ms": 1436
+ },
+ "board": {
+  "calls": 128,
+  "tris": 201890,
+  "textures": 118,
+  "geometries": 96,
+  "programs": 69,
+  "ms": 2205
+ },
+ "cup": {
+  "calls": 118,
+  "tris": 202832,
+  "textures": 118,
+  "geometries": 96,
+  "programs": 69,
+  "ms": 3332
+ },
+ "die-air": {
+  "calls": 104,
+  "tris": 196056,
+  "textures": 115,
+  "geometries": 96,
+  "programs": 69,
+  "ms": 5406
+ },
+ "die-tray": {
+  "calls": 105,
+  "tris": 188060,
+  "textures": 115,
+  "geometries": 96,
+  "programs": 69,
+  "ms": 5422
+ },
+ "card-start": {
+  "calls": 130,
+  "tris": 201942,
+  "textures": 120,
+  "geometries": 96,
+  "programs": 69,
+  "ms": 4055
+ },
+ "card-sip3": {
+  "calls": 130,
+  "tris": 201938,
+  "textures": 124,
+  "geometries": 96,
+  "programs": 69,
+  "ms": 2511
+ },
+ "card-sip5": {
+  "calls": 130,
+  "tris": 201964,
+  "textures": 124,
+  "geometries": 96,
+  "programs": 69,
+  "ms": 2756
+ },
+ "card-sip2": {
+  "calls": 130,
+  "tris": 201940,
+  "textures": 124,
+  "geometries": 96,
+  "programs": 69,
+  "ms": 2649
+ },
+ "card-sip10": {
+  "calls": 130,
+  "tris": 201984,
+  "textures": 124,
+  "geometries": 96,
+  "programs": 69,
+  "ms": 2562
+ },
+ "card-back5": {
+  "calls": 130,
+  "tris": 201946,
+  "textures": 124,
+  "geometries": 96,
+  "programs": 69,
+  "ms": 2327
+ },
+ "card-chug": {
+  "calls": 130,
+  "tris": 201968,
+  "textures": 124,
+  "geometries": 96,
+  "programs": 69,
+  "ms": 2423
+ },
+ "card-shotgun": {
+  "calls": 121,
+  "tris": 200107,
+  "textures": 124,
+  "geometries": 96,
+  "programs": 69,
+  "ms": 2879
+ },
+ "card-finish": {
+  "calls": 119,
+  "tris": 196936,
+  "textures": 124,
+  "geometries": 96,
+  "programs": 69,
+  "ms": 2352
+ },
+ "card-safe": {
+  "calls": 130,
+  "tris": 201942,
+  "textures": 124,
+  "geometries": 96,
+  "programs": 69,
+  "ms": 4166
+ },
+ "card-boost": {
+  "calls": 130,
+  "tris": 201950,
+  "textures": 124,
+  "geometries": 96,
+  "programs": 69,
+  "ms": 2381
+ },
+ "card-rule": {
+  "calls": 134,
+  "tris": 202160,
+  "textures": 124,
+  "geometries": 96,
+  "programs": 69,
+  "ms": 2335
+ },
+ "card-dare": {
+  "calls": 134,
+  "tris": 202190,
+  "textures": 124,
+  "geometries": 96,
+  "programs": 69,
+  "ms": 2412
+ },
+ "card-snap": {
+  "calls": 130,
+  "tris": 201942,
+  "textures": 124,
+  "geometries": 96,
+  "programs": 69,
+  "ms": 2335
+ },
+ "card-tiktok": {
+  "calls": 130,
+  "tris": 201950,
+  "textures": 124,
+  "geometries": 96,
+  "programs": 69,
+  "ms": 2434
+ },
+ "card-swap": {
+  "calls": 134,
+  "tris": 202162,
+  "textures": 124,
+  "geometries": 96,
+  "programs": 69,
+  "ms": 2253
+ },
+ "card-social": {
+  "calls": 134,
+  "tris": 202174,
+  "textures": 124,
+  "geometries": 96,
+  "programs": 69,
+  "ms": 2796
+ },
+ "card-water": {
+  "calls": 126,
+  "tris": 198203,
+  "textures": 117,
+  "geometries": 96,
+  "programs": 69,
+  "ms": 4132
+ },
+ "menu": {
+  "calls": 113,
+  "tris": 197936,
+  "textures": 117,
+  "geometries": 96,
+  "programs": 69,
+  "ms": 3076
+ },
+ "win": {
+  "calls": 122,
+  "tris": 226465,
+  "textures": 117,
+  "geometries": 97,
+  "programs": 69,
+  "ms": 3109
+ },
+ "board-16": {
+  "calls": 140,
+  "tris": 215204,
+  "textures": 129,
+  "geometries": 96,
+  "programs": 69,
+  "ms": 3673
+ }
+}
