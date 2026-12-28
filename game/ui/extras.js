@@ -61,9 +61,12 @@ export function createExtras(ctx) {
   }
   // Turning the page: one solid frame slides to its new height. What was on it fades, what is new comes up line by line, and the buttons stay at
   // the bottom edge, under the thumb. The picture is told the final height at once, so the camera goes along with the frame.
+  let glide = null, gliding = null;
+  // Lets go of a frame that is still on its way. Until then it is as high as the slide says and not as high as what is on it, so nothing may be measured.
+  function rest() { const a = glide; if (!a) return; glide = null; ctx.gliding = false; gliding.classList.remove('gliding'); a.cancel(); }
   function grow(panel, was, old) {
     const now = panel.offsetHeight; if (ctx.still() || !panel.animate || !was || !now) return; ctx.gliding = true; panel.classList.add('gliding');
-    const end = () => { panel.classList.remove('gliding'); ctx.gliding = false; ctx.report?.(); }, a = panel.animate([{ height: `${was}px` }, { height: `${now}px` }], GLIDE); a.onfinish = a.oncancel = end; const lines = [...panel.children].slice(1), foot = (e) => /s-btn|s-tools/.test(e.className);
+    const a = panel.animate([{ height: `${was}px` }, { height: `${now}px` }], GLIDE), end = () => { if (glide === a) { rest(); ctx.report?.(); } }; glide = a; a.onfinish = a.oncancel = end; gliding = panel; const lines = [...panel.children].slice(1), foot = (e) => /s-btn|s-tools/.test(e.className);
     const title = panel.firstChild, same = old.head?.textContent === title.textContent; if (same) old.head.remove(); panel.append(old, old.feet); for (const [e, y] of old.at || []) e.scrollTop = y;
     for (const e of [old, old.feet]) { const o = e.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 110, easing: 'ease-in', fill: 'forwards' }); o.onfinish = o.oncancel = () => e.remove(); } if (!same) title.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 120, delay: 90, fill: 'backwards' });
     for (const e of lines.filter(foot)) e.animate([{ transform: `translateY(${was - now}px)` }, { transform: 'none' }], GLIDE);
@@ -93,7 +96,7 @@ export function createExtras(ctx) {
   // as far as it has to: measured, because long names and many players make it taller on any phone. Beside the picture it has its own rules.
   const VIEW = 215, LESS = ['s-snug', 's-tight', 's-least'];
   function room() {
-    if (!awarded?.title.isConnected) return; const p = awarded.title.parentNode, high = root.clientHeight, aside = root.classList.contains('s-side'), free = high > 0 && !aside, list = awarded.tell, long = p.querySelector('.s-rest.long'), enough = () => (aside ? p.scrollHeight <= p.clientHeight + 1 : !free || high - ctx.dock.offsetHeight >= VIEW); if (long) long.style.maxHeight = '';
+    if (!awarded?.title.isConnected) return; rest(); const p = awarded.title.parentNode, high = root.clientHeight, aside = root.classList.contains('s-side'), free = high > 0 && !aside, list = awarded.tell, long = p.querySelector('.s-rest.long'), enough = () => (aside ? p.scrollHeight <= p.clientHeight + 1 : !free || high - ctx.dock.offsetHeight >= VIEW); if (long) long.style.maxHeight = '';
     p.classList.remove(...LESS); let size = awarded.big;
     // The second page is for reading: its list takes the height there is and scrolls.
     if (list) { fit(awarded.title, size, 18); list.style.maxHeight = high > 0 ? '0px' : ''; if (high > 0) list.style.maxHeight = `${Math.max(aside ? 84 : 120, high - (aside ? 12 : high < 520 ? 58 : high < 661 ? 132 : Math.min(VIEW, high * 0.22)) - (aside ? p.offsetHeight : ctx.dock.offsetHeight))}px`; }

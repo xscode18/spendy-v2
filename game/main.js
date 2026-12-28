@@ -115,7 +115,7 @@ export async function mount(root, opts = {}) {
   }
   const cur = () => S.players[S.turn]; let jump = true; // after a resize the picture takes its place at once instead of sliding there
   function layout() {
-    if (!safeArea || !world) return; let [t, b, side] = safeArea, up = real() === 'lobby' ? Math.max(18, t + 6) : Math.max(64, t + 14); if (root.querySelector('.s-turn,.s-card-dock')) b -= 42;
+    if (!safeArea || !world) return; let [t, b, side] = safeArea, up = real() === 'lobby' ? Math.max(18, t + 6) : Math.max(64, t + 14); if (!party() && root.querySelector('.s-turn,.s-card-dock')) b -= 42; // at the end those can only be the old controls, still on their way out
     // Over a tall win panel the picture also takes the height of the Menu button: the winner stands at the other side of it.
     if (party() && !side) up = Math.min(up, Math.max(40, root.clientHeight - b - 235)); world.setSafe(up, b + 10);
     world.setShift(['photo', 'replay'].includes(phase) ? 0 : side / 2, jump); jump = false; if (phase === 'card') world.moveCard(b + gap(), lift()); }
