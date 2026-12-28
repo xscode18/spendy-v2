@@ -76,3 +76,4 @@
 - With the phone sideways the whole name has to fit beside the board, so the board no longer cuts through the winner.
 - One perch less on the letters (5 cups beside the winner): the outermost one hung over the edge.
 - A phone taking the graphics away is expected and no longer logged as a fault.
+- Second round of fresh eyes on the ending (stills 7.6, motion 7.3 before these changes): old and new page never lie over each other, the sky goes quiet before first place and three fireworks break when the winner lands, paint chips fly off the block, all sip rows look alike until the last number stands, who starts next is a line under the list everywhere and a small die where that line has no room, long names over a cup are cut instead of shrunk, and the rundown on the shortest phones leaves room for the cups.

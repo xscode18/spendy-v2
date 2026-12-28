@@ -322,7 +322,7 @@ export async function mount(root, opts = {}) {
     if (staged !== winner) { if (late && late !== winner) { world.burst('party', late.id); await clock.wait(0.7); if (g !== game) return; } await home(); if (g !== game) return; staged = winner; await world.celebrate(winner.id); await clock.wait(0.7); if (g !== game) return; } // the camera has pulled back to the whole name before the panel comes up
     clock.rate = 1; over.shown = true; world.tag(winner.id, true); finish(); badges.earn('first'); if (S.mode === 'dry') badges.earn('dry'); if (S.rose) badges.earn('comeback');
   }
-  function finish() { const here = new Set(S.players); ui.finish(over.winner, over.order.filter((p) => p === over.winner || here.has(p)), { awards: over.awards, rundown: over.rundown, mode: S.mode, canReplay: canReplay(), onPage: (k) => world.tag(k === 'places' ? over?.winner.id : null, true), onFirst: () => { if (phase === 'win' && over) world.burst('first', over.winner.id); } }); }
+  function finish() { const here = new Set(S.players); ui.finish(over.winner, over.order.filter((p) => p === over.winner || here.has(p)), { awards: over.awards, rundown: over.rundown, mode: S.mode, canReplay: canReplay(), onPage: (k) => world.tag(k === 'places' ? over?.winner.id : null, true), onFirst: (k) => { if (phase === 'win' && over) world.burst(k, over.winner.id); } }); }
   const canReplay = () => !!over?.last && over.last.id === over.winner.id && S.players.includes(over.winner);
   // Made when someone presses Share, so the party on screen never stops for a picture nobody asked for. It takes well
   // under the five seconds a browser allows between a tap and the share sheet.

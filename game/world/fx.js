@@ -270,7 +270,8 @@ export function createFx(scene, { quality }) {
   let show = 0, kind = 'pollen', next = 0, rush = 0, skyX = 0, deep = -47;
   const all = [spark.o, billow.o, beads.o, wetG.o, rope, beam, conf.m];
   const api = {
-    salute(n) { rush = n; next = 0; }, emit, ball, puff, smoke, dustRing, splash, splat, bead, conf1, ribbon, feed, stream, lash, firework, trail, spot, flicker, rest, setBulbs, steps, pong, spawn, get bulbs() { return bulbs; }, points: [halo, mote], calm(v) { calm = v; },
+    lull(t) { next = Math.max(next, t); }, salute(n) { rush = n; next = 0; }, // no shell for a while; then so many at once, in the middle
+    emit, ball, puff, smoke, dustRing, splash, splat, bead, conf1, ribbon, feed, stream, lash, firework, trail, spot, flicker, rest, setBulbs, steps, pong, spawn, get bulbs() { return bulbs; }, points: [halo, mote], calm(v) { calm = v; },
     party(s) { party = Math.max(party, s); }, partyOff() { party = 0; }, dim(k) { dark = k; }, tense(k) { tense = calm ? 0 : k; }, show(v) { show = v; next = 0; }, behind(x) { skyX = x; }, skyline(l = [6, -30], z = -47) { line = l; deep = z; }, drinkColor(c) { drinkC.set(c); }, get drink() { return drinkC; }, water: WATER,
     scale(k) { for (const p of [halo, mote]) p.m.uniforms.k.value = k; rm.uniforms.uPx.value = k; }, clearPong() { pong.items.forEach((b) => { if (!b.keep) b.on = false; }); pong.live = true; }, motes(k) { kind = k; },
     // Shows everything once so its shaders are compiled before the game starts.
@@ -281,9 +282,9 @@ export function createFx(scene, { quality }) {
       dusk = sky.night ?? 1;
       if (sky.sun) { L.uSun.value.copy(sky.dir); L.uSunC.value.copy(sky.sun.color).multiplyScalar(sky.sun.intensity / Math.PI); L.uSky.value.copy(sky.hemi.color).multiplyScalar(sky.hemi.intensity * 0.32 + 0.24); L.uGnd.value.copy(sky.hemi.groundColor).multiplyScalar(sky.hemi.intensity * 0.32 + 0.1); for (let i = 0; i < 3; i++) tmp.copy(U.uBulb.value[i]).multiplyScalar(0.035), L.uSky.value.add(tmp), L.uGnd.value.add(tmp); }
       stepBulb(dt, time, sky.bulbK); U.uFlash.value.add(pulse).multiplyScalar(Math.exp(-dt * 3.4)); pulse.setRGB(0, 0, 0);
-      if (show > 0) { next -= dt; if (next < 0 && !calm) { next = rush-- > 0 ? 0.13 : rand(0.35, 0.8); const k = (17 - deep) / 64, z = deep + rand(-5, 5) * k;
+      if (show > 0) { next -= dt; if (next < 0 && !calm) { const now = rush-- > 0; next = now ? 0.14 : rand(0.35, 0.8); const k = (17 - deep) / 64, z = deep + rand(-5, 5) * k;
         // No shell climbs straight up behind a cup on the name: its trail stood on the rim like a lit candle.
-        for (let i = 0; i < 6; i++) { dp.set(skyX - (z + 9) * 0.255 + rand(-9, 9) * k, 4.8 + rand(8, 14) * k, z); const at = (x, zz) => (x - eye.x) / Math.max(1, eye.z - zz); if (!eye || ![-1.2, 1.28, 2.5].some((x) => Math.abs(at(dp.x, dp.z) - at(x, SHELF_Z)) < 0.026)) break; } firework(dp, k); } if (Math.random() < dt * (calm ? 9 : 26) * Q.fx) conf1(dp.set(rand(-5, 5), 12, rand(-13, -5)), dv.set(rand(-1, 1), -1, rand(-0.5, 1.5))); }
+        for (let i = 0; i < 6; i++) { dp.set(skyX - (z + 9) * 0.255 + rand(-9, 9) * k, 4.8 + rand(8, 14) * k, z); const at = (x, zz) => (x - eye.x) / Math.max(1, eye.z - zz); if (!eye || ![-1.2, 1.28, 2.5].some((x) => Math.abs(at(dp.x, dp.z) - at(x, SHELF_Z)) < 0.026)) break; } if (now) { dp.y = 4.8 + rand(3.5, 6) * k; /* low enough to be seen over a tall panel */ dp.x = skyX - (z + 9) * 0.255 + [-3.5, 3, 0][Math.max(0, rush) % 3] * k; burst(dp, k * 1.15); } else firework(dp, k); } if (Math.random() < dt * (calm ? 9 : 26) * Q.fx) conf1(dp.set(rand(-5, 5), 12, rand(-13, -5)), dv.set(rand(-1, 1), -1, rand(-0.5, 1.5))); }
       stepShells(dt); stepLamp(dt, time); stepSparks(dt, time); stepSmoke(dt); stepBeads(dt, time); stepWet(dt); stepLashes(dt); stepRopes(dt); stepMotes(dt, sky.night); stepConf(dt, time); stepPong(dt);
     },
     contacts(k) { for (const b of pong.items) if (b.on) { const g = groundAt(b.p.x, b.p.z); k.add(b.p.x, g, b.p.z, 0.13, b.p.y - 0.16 - g, 0.9); } },

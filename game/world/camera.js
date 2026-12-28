@@ -7,7 +7,7 @@ export function createCamera(ctx) {
   // The lobby is shot on a wider lens, so the whole name, the board and the sky fit in half a portrait screen.
   const LENS = 33, WIDE = 46, LOBBY = 21.5, camera = new THREE.PerspectiveCamera(LENS, 1, 0.5, 260); let lens = LENS;
   const cam = { p: V(0, 4, 20), t: V(0, 1, 0), gp: V(0, 4, 20), gt: V(0, 1, 0), vp: V(), vt: V(), time: 0.5, yaw: 0, pitch: 0, peek: 0, trauma: 0, k: V(), kv: V(), push: 0, pushV: 0, pushTo: 0 };
-  let shot = null, safe = { top: 70, bottom: 120 }, calm = false, W = 1, H = 1, time = 0, free = null, cut = false, shift = 0, shiftTo = 0, since = 0, tense = 0, tenseTo = 0, dodge = 0, brisk = 0;
+  let shot = null, safe = { top: 70, bottom: 120 }, calm = false, W = 1, H = 1, time = 0, free = null, cut = false, shift = 0, shiftTo = 0, since = 0, tense = 0, tenseTo = 0, dodge = 0, brisk = 0, swift = 0.12;
   const d = V(), f = V(), r = V(), u = V(), q = V(), t = V(), look = V(), UP = V(0, 1, 0), sway = () => (calm ? 0 : 1);
 
   // Finds the closest camera for which every point is inside the part of the screen the interface leaves
@@ -73,13 +73,13 @@ export function createCamera(ctx) {
   return {
     camera, cam, fit, get shift() { return shiftTo; }, setShift(v, now) { shiftTo = v; if ((now || calm) && v !== shift) slide(v); }, get shot() { return shot; }, get high() { return H; }, /* the part of the picture a panel at the bottom hides for certain: without its round corners */ get covered() { return Math.max(0, safe.bottom - 40) / H; }, get free() { return !!free; }, get since() { return since; }, get focus() { return cam.p.distanceTo(cam.t) * (1 - cam.push); }, get calm() { return calm; },
     look(name, id, s = 0.42) { const same = shot && shot.name === name && shot.id === id; if (name === 'close') dodge = clearView(id); if (!same || name === 'win') since = 0; shot = { name, id }; cam.time = s; cam.pitch = 0; cam.yaw = 0; cam.pushTo = 0; if (calm && !same) cut = true; },
-    setSafe(top, bottom) { if (Math.abs(bottom - safe.bottom) > 20) brisk = 0.9; safe.top = top; safe.bottom = bottom; }, setCalm(v) { calm = v; if (v) { cam.trauma = 0; cam.k.set(0, 0, 0); cam.kv.set(0, 0, 0); cam.push = cam.pushV = cam.pushTo = 0; } }, setFree(v) { free = v; },
+    setSafe(top, bottom) { if (Math.abs(bottom - safe.bottom) > 20) { brisk = 0.9; swift = bottom > safe.bottom ? 0.12 : 0.17; } safe.top = top; safe.bottom = bottom; }, setCalm(v) { calm = v; if (v) { cam.trauma = 0; cam.k.set(0, 0, 0); cam.kv.set(0, 0, 0); cam.push = cam.pushV = cam.pushTo = 0; } }, setFree(v) { free = v; },
     shake(k) { if (!calm && k > 0.05) cam.trauma = Math.min(1, cam.trauma + k); }, kick(x, y, z) { if (!calm) cam.kv.add(q.set(x, y, z).multiplyScalar(30)); }, push(k) { if (!calm) cam.pushTo = k; }, tense(k) { tenseTo = k; },
     peek(dx, dy) { cam.yaw = clamp(cam.yaw - dx * 0.006, -0.7, 0.7); cam.pitch = clamp(cam.pitch + dy * 0.004, -0.55, 0.9); cam.peek = 2.4; },
     size(w, h) { W = w; H = h; camera.aspect = w / h; slide(shift); camera.updateProjectionMatrix(); }, snap,
     step(dt, now) {
       time = calm ? 0 : now; since += dt; if (shift !== shiftTo) slide(Math.abs(shiftTo - shift) < 0.5 ? shiftTo : shift + (shiftTo - shift) * (1 - Math.exp(-dt * 9))); if (cam.peek > 0) cam.peek -= dt; else { cam.yaw *= Math.exp(-dt * 2.4); cam.pitch *= Math.exp(-dt * 2.4); }
-      if (cut) { cut = false; snap(); } else { goal(); const st = shot?.name === 'win' ? (since > 1.1 && brisk > 0 ? 0.12 : lerp(cam.time, 0.42, clamp(since - 1.1))) : cam.time; /* a panel that changes size takes the picture along */ brisk -= dt; damp(cam.p, cam.gp, cam.vp, st, dt); damp(cam.t, cam.gt, cam.vt, st, dt); zoom(Math.abs(lens - camera.fov) < 0.02 ? lens : camera.fov + (lens - camera.fov) * (1 - Math.exp(-dt * 3.2 / st))); }
+      if (cut) { cut = false; snap(); } else { goal(); const st = shot?.name === 'win' ? (since > 1.1 && brisk > 0 ? swift : lerp(cam.time, 0.42, clamp(since - 1.1))) : cam.time; /* a panel that changes size takes the picture along */ brisk -= dt; damp(cam.p, cam.gp, cam.vp, st, dt); damp(cam.t, cam.gt, cam.vt, st, dt); zoom(Math.abs(lens - camera.fov) < 0.02 ? lens : camera.fov + (lens - camera.fov) * (1 - Math.exp(-dt * 3.2 / st))); }
       tense += (tenseTo * (shot?.name === 'cup' ? 0.06 : 0) * sway() - tense) * (1 - Math.exp(-dt * 1.6));
       for (let n = Math.max(1, Math.ceil(dt * 120)), h = dt / n; n--;) { cam.kv.addScaledVector(cam.k, -200 * h).multiplyScalar(Math.exp(-17 * h)); cam.k.addScaledVector(cam.kv, h); cam.pushV += ((cam.pushTo - cam.push) * 70 - cam.pushV * 16.7) * h; cam.push += cam.pushV * h; } cam.k.clampLength(0, 0.35);
       cam.trauma = Math.max(0, cam.trauma - dt * 1.5); const k = cam.trauma ** 2, w = now * 30;
